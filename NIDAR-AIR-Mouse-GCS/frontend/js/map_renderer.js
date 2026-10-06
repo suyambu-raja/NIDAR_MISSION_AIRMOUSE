@@ -395,6 +395,9 @@ class GCSMapRenderer {
     // 5. BLACK GPS FLIGHT TRACK (EXACT MATCH TO SCREENSHOT)
     this._drawGpsTrack(ctx);
 
+    // 5B. CONTINUOUS WHITE PLANNED MISSION PATH (HOME -> WP1 -> WP2 -> WP3)
+    this._drawPlannedPath(ctx);
+
     // 6. MISSION HEADING VECTORS (EXACT MATCH TO SCREENSHOT)
     this._drawMissionVectors(ctx);
 
@@ -475,6 +478,63 @@ class GCSMapRenderer {
       ctx.lineTo(this.trail[i].x, this.trail[i].y);
     }
     ctx.stroke();
+  }
+
+  _drawPlannedPath(ctx) {
+    let pts = [];
+    if (this.plannedPath && this.plannedPath.length > 0) {
+      pts = this.plannedPath.map(p => ({ x: p[0], y: p[1] }));
+    } else if (window._gcsControls && window._gcsControls.waypoints && window._gcsControls.waypoints.length > 0) {
+      const homeLon = window._gcsControls.homeLon || 5.8998500;
+      const homeLat = window._gcsControls.homeLat || 4.2501500;
+      pts.push({ x: 1.25, y: 1.25, name: "HOME" });
+      window._gcsControls.waypoints.forEach(wp => {
+        const x = 1.25 + (wp.lon - homeLon) / 0.00008;
+        const y = 1.25 + (wp.lat - homeLat) / 0.00008;
+        pts.push({ x: Math.max(0.2, Math.min(19.8, x)), y: Math.max(0.2, Math.min(19.8, y)), name: wp.name, id: wp.id });
+      });
+    }
+
+    if (pts.length < 2) return;
+
+    // Draw solid continuous WHITE path (HOME -> WP1 -> WP2 -> WP3)
+    ctx.save();
+    // High-contrast dark casing outline behind white stroke
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.85)";
+    ctx.lineWidth = 0.16;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.stroke();
+
+    // Foreground Solid WHITE line
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 0.09;
+    ctx.shadowColor = "rgba(255, 255, 255, 0.7)";
+    ctx.shadowBlur = 3;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.stroke();
+
+    // Separate waypoint markers along the white path
+    pts.forEach((pt, i) => {
+      ctx.fillStyle = (i === 0) ? "#f59e0b" : "#22c55e";
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 0.04;
+      ctx.stroke();
+    });
+    ctx.restore();
   }
 
   _drawMissionVectors(ctx) {

@@ -91,6 +91,7 @@ class MissionPlannerFeatureManager {
     const btnOpenSurvey = document.getElementById("btn-plan-survey-modal");
     const modal = document.getElementById("survey-modal");
     const btnCancel = document.getElementById("btn-survey-cancel");
+    const btnClear = document.getElementById("btn-survey-clear");
     const btnGenerate = document.getElementById("btn-survey-generate");
 
     if (btnOpenSurvey && modal) {
@@ -99,57 +100,95 @@ class MissionPlannerFeatureManager {
     if (btnCancel && modal) {
       btnCancel.addEventListener("click", () => modal.classList.add("hidden"));
     }
+    if (btnClear) {
+      btnClear.addEventListener("click", () => {
+        if (window._gcsControls) {
+          window._gcsControls.clearSurveyGrid();
+        }
+        if (modal) modal.classList.add("hidden");
+        this.speak("Survey grid cleared");
+      });
+    }
+
     if (btnGenerate && modal) {
       btnGenerate.addEventListener("click", () => {
-        const arenaW = parseFloat(document.getElementById("survey-width")?.value || 20);
-        const arenaH = parseFloat(document.getElementById("survey-height")?.value || 20);
-        const alt = parseFloat(document.getElementById("survey-alt")?.value || 2.5);
-        const spacing = parseFloat(document.getElementById("survey-spacing")?.value || 3.0);
+        const rawW = parseFloat(document.getElementById("survey-width")?.value || 20);
+        const rawH = parseFloat(document.getElementById("survey-height")?.value || 20);
+        const rawAlt = parseFloat(document.getElementById("survey-alt")?.value || 2.5);
+        const rawSpacing = parseFloat(document.getElementById("survey-spacing")?.value || 3.0);
+        const replaceCurrent = document.getElementById("survey-replace-mission")?.checked ?? true;
+
+        // Validation bounds to avoid freezing or invalid states
+        const arenaW = Math.max(4.0, Math.min(200.0, isNaN(rawW) ? 20.0 : rawW));
+        const arenaH = Math.max(4.0, Math.min(200.0, isNaN(rawH) ? 20.0 : rawH));
+        const alt = Math.max(0.5, Math.min(100.0, isNaN(rawAlt) ? 2.5 : rawAlt));
+        const spacing = Math.max(0.5, Math.min(25.0, isNaN(rawSpacing) ? 3.0 : rawSpacing));
+
+        const baseLat = (window._gcsControls && window._gcsControls.homeLat) ? window._gcsControls.homeLat : 4.2501500;
+        const baseLon = (window._gcsControls && window._gcsControls.homeLon) ? window._gcsControls.homeLon : 5.8998500;
 
         const newWaypoints = [];
         let id = 1;
 
-        // Takeoff
+        // Takeoff / Entry point
         newWaypoints.push({
           id: id++,
+          name: "ENTRY",
           command: "TAKEOFF",
           p1: 0, p2: 2, p3: 0, p4: 0,
-          lat: 4.2501500, lon: 5.8998500, alt: alt, frame: "Relative"
+          lat: Number(baseLat.toFixed(7)),
+          lon: Number(baseLon.toFixed(7)),
+          alt: alt,
+          frame: "Relative"
         });
 
-        // Serpentine Lawnmower Sweep Pattern
+        // Serpentine Lawnmower Sweep Pattern with custom names
         let goingUp = true;
-        for (let x = 2.0; x <= arenaW - 2.0; x += spacing) {
-          const lat1 = 4.2501500 + (goingUp ? 0.00010 : (arenaH * 0.00008));
-          const lat2 = 4.2501500 + (goingUp ? (arenaH * 0.00008) : 0.00010);
-          const lon = 5.8998500 + (x * 0.00008);
+        let gridIdx = 1;
+        for (let x = 2.0; x <= arenaW - 1.0; x += spacing) {
+          const lat1 = baseLat + (goingUp ? 0.00010 : (arenaH * 0.00008));
+          const lat2 = baseLat + (goingUp ? (arenaH * 0.00008) : 0.00010);
+          const lon = baseLon + (x * 0.00008);
 
           newWaypoints.push({
             id: id++,
+            name: `GRID ${gridIdx++}`,
             command: "WAYPOINT",
             p1: 0, p2: 2, p3: 0, p4: 0,
-            lat: Number(lat1.toFixed(7)), lon: Number(lon.toFixed(7)), alt: alt, frame: "Relative"
+            lat: Number(lat1.toFixed(7)),
+            lon: Number(lon.toFixed(7)),
+            alt: alt,
+            frame: "Relative"
           });
           newWaypoints.push({
             id: id++,
+            name: `GRID ${gridIdx++}`,
             command: "WAYPOINT",
             p1: 0, p2: 2, p3: 0, p4: 0,
-            lat: Number(lat2.toFixed(7)), lon: Number(lon.toFixed(7)), alt: alt, frame: "Relative"
+            lat: Number(lat2.toFixed(7)),
+            lon: Number(lon.toFixed(7)),
+            alt: alt,
+            frame: "Relative"
           });
           goingUp = !goingUp;
         }
 
-        // Return To Launch
+        // Return To Launch / Exit point
         newWaypoints.push({
           id: id++,
+          name: "EXIT",
           command: "RETURN_TO_LAUNCH",
           p1: 0, p2: 0, p3: 0, p4: 0,
-          lat: 4.2501500, lon: 5.8998500, alt: alt, frame: "Relative"
+          lat: Number(baseLat.toFixed(7)),
+          lon: Number(baseLon.toFixed(7)),
+          alt: alt,
+          frame: "Relative"
         });
 
         if (window._gcsControls) {
-          window._gcsControls.loadWaypoints(newWaypoints);
+          window._gcsControls.applySurveyGrid(newWaypoints, { width: arenaW, height: arenaH, spacing: spacing, alt: alt }, replaceCurrent);
         }
+
         modal.classList.add("hidden");
         this.speak(`Generated search grid with ${newWaypoints.length} waypoints.`);
         alert(`🎯 [TEAM HANTRAMANAV GCS] Survey Grid Successfully Generated!\nCreated ${newWaypoints.length} waypoints across ${arenaW}m x ${arenaH}m area with ${spacing}m lane spacing.`);
@@ -158,7 +197,7 @@ class MissionPlannerFeatureManager {
   }
 
   /* ========================================================================
-     3. SETUP SUB-PANELS (ACCEL, COMPASS, RADIO, MODES, FIRMWARE)
+     3. SETUP & CALIBRATE SUB-PANELS (ACCEL, COMPASS, RADIO, ESC, MODES)
      ======================================================================== */
   _bindSetupPanels() {
     const navItems = document.querySelectorAll(".setup-nav-item");
@@ -167,6 +206,7 @@ class MissionPlannerFeatureManager {
       "accel-calib": document.getElementById("panel-accel-calib"),
       "compass-calib": document.getElementById("panel-compass-calib"),
       "radio-calib": document.getElementById("panel-radio-calib"),
+      "esc-calib": document.getElementById("panel-esc-calib"),
       "flight-modes": document.getElementById("panel-flight-modes"),
       "failsafe": document.getElementById("panel-failsafe")
     };

@@ -52,14 +52,14 @@
           <span class="mp-tool-label">PLAN</span>
         </button>
 
-        <button id="btn-nav-setup" class="mp-tool-btn" data-view="setup" title="Initial Setup & Firmware Installation">
+        <button id="btn-nav-calibrate" class="mp-tool-btn" data-view="calibrate" title="Sensor & ESC Calibration">
           <svg class="mp-tool-icon" viewBox="0 0 32 32">
             <!-- Gear & Wrench Icon -->
             <circle cx="14" cy="14" r="5" stroke="#39e75f" stroke-width="2" fill="none"/>
             <path d="M14 6 L14 9 M14 19 L14 22 M6 14 L9 14 M19 14 L22 14 M8 8 L10 10 M18 18 L20 20 M8 20 L10 18 M18 10 L20 8" stroke="#39e75f" stroke-width="2" stroke-linecap="round"/>
             <path d="M22 22 L27 27 M25 21 L28 24" stroke="#39e75f" stroke-width="2" stroke-linecap="round"/>
           </svg>
-          <span class="mp-tool-label">SETUP</span>
+          <span class="mp-tool-label">CALIBRATE</span>
         </button>
 
         <button id="btn-nav-config" class="mp-tool-btn" data-view="config" title="Config & Parameters">
@@ -434,10 +434,55 @@
                 <option value="Terrain">Terrain</option>
               </select>
               <label class="plan-check"><input type="checkbox" id="plan-verify-height" checked> Verify Height</label>
-              <button id="btn-plan-add-below" class="plan-btn-green">Add Below</button>
+              
+              <!-- Contextual Add Below / Add Above Button & Selector -->
+              <div class="plan-add-control-group" style="display:inline-flex; align-items:center; gap:4px;">
+                <button id="btn-plan-add-below" class="plan-btn-green" title="Add waypoint at current sequence position">Add Below</button>
+                <div class="plan-insert-toggle" style="display:inline-flex; border:1px solid #333; border-radius:3px; overflow:hidden;">
+                  <button type="button" id="btn-insert-mode-below" class="insert-toggle-btn active" title="Insert AFTER selected waypoint" style="background:#22c55e; color:#000; border:none; padding:3px 7px; font-size:10px; font-weight:bold; cursor:pointer;">▼ Below</button>
+                  <button type="button" id="btn-insert-mode-above" class="insert-toggle-btn" title="Insert BEFORE selected waypoint" style="background:#1e293b; color:#94a3b8; border:none; padding:3px 7px; font-size:10px; font-weight:bold; cursor:pointer;">▲ Above</button>
+                </div>
+              </div>
+
               <label>Alt Warn: <input type="number" value="0" class="plan-input-mini"></label>
               <label class="plan-check"><input type="checkbox" id="plan-spline"> Spline</label>
               <label class="plan-check"><input type="checkbox" id="plan-mavftp"> MAVFTP</label>
+            </div>
+
+            <!-- Waypoint Edit Mode Inspector Panel -->
+            <div id="plan-wp-edit-panel" class="plan-edit-inspector" style="display:flex; align-items:center; justify-content:space-between; background:#0b1928; border-top:1px solid #1e3a5f; border-bottom:1px solid #1e3a5f; padding:6px 12px; font-size:11.5px; color:#e2e8f0;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="background:#0284c7; color:#fff; font-size:9.5px; font-weight:bold; padding:2px 6px; border-radius:3px;">EDIT MODE</span>
+                <span id="edit-selected-title" style="color:#38bdf8; font-weight:bold; font-family:Consolas, monospace;">Selected: WAYPOINT 1</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <label>Name: <input type="text" id="edit-wp-name" class="plan-input-mini" placeholder="e.g. ENTRY / ROOM 1" style="width:115px; font-weight:bold; color:#facc15;"></label>
+                <label>Command:
+                  <select id="edit-wp-command" class="plan-select-mini">
+                    <option value="WAYPOINT">WAYPOINT</option>
+                    <option value="TAKEOFF">TAKEOFF</option>
+                    <option value="RETURN_TO_LAUNCH">RETURN_TO_LAUNCH</option>
+                    <option value="LOITER_TIME">LOITER_TIME</option>
+                    <option value="LAND">LAND</option>
+                    <option value="SPLINE_WAYPOINT">SPLINE_WAYPOINT</option>
+                  </select>
+                </label>
+                <label>Lat: <input type="number" step="0.0000001" id="edit-wp-lat" class="plan-input-mini" style="width:95px;"></label>
+                <label>Lon: <input type="number" step="0.0000001" id="edit-wp-lon" class="plan-input-mini" style="width:95px;"></label>
+                <label>Alt (m): <input type="number" step="0.1" id="edit-wp-alt" class="plan-input-mini" style="width:55px;"></label>
+                <label>Frame:
+                  <select id="edit-wp-frame" class="plan-select-mini">
+                    <option value="Relative">Relative</option>
+                    <option value="Absolute">Absolute</option>
+                    <option value="Terrain">Terrain</option>
+                  </select>
+                </label>
+                <div style="display:inline-flex; gap:4px; margin-left:6px;">
+                  <button type="button" id="btn-edit-add-above" class="mp-mini-btn" style="background:#1e293b; color:#38bdf8; border:1px solid #334155; padding:2px 8px; font-size:11px; cursor:pointer;" title="Insert Waypoint Above Selected">＋ Add Above</button>
+                  <button type="button" id="btn-edit-add-below" class="mp-mini-btn" style="background:#1e293b; color:#38bdf8; border:1px solid #334155; padding:2px 8px; font-size:11px; cursor:pointer;" title="Insert Waypoint Below Selected">＋ Add Below</button>
+                  <button type="button" id="btn-edit-delete-wp" class="mp-mini-btn" style="background:#450a0a; color:#f87171; border:1px solid #7f1d1d; padding:2px 8px; font-size:11px; cursor:pointer;" title="Delete Selected Waypoint">✕ Delete</button>
+                </div>
+              </div>
             </div>
 
             <!-- Waypoint Table -->
@@ -446,6 +491,7 @@
                 <thead>
                   <tr>
                     <th>#</th>
+                    <th>Name</th>
                     <th>Command</th>
                     <th>P1 (Delay)</th>
                     <th>P2 (Accept)</th>
@@ -455,7 +501,7 @@
                     <th>Lon</th>
                     <th>Alt (m)</th>
                     <th>Frame</th>
-                    <th>Delete</th>
+                    <th>Actions</th>
                     <th>Grad %</th>
                     <th>Angle</th>
                     <th>Dist (m)</th>
@@ -529,19 +575,20 @@
     </div>
 
     <!-- ====================================================================
-         VIEW 3: SETUP (INITIAL SETUP & FIRMWARE - FROM SCREENSHOT 3)
+         VIEW 3: CALIBRATE (SENSOR & ESC CALIBRATION)
          ==================================================================== -->
-    <div id="view-setup" class="mp-main-view">
+    <div id="view-calibrate" class="mp-main-view" data-legacy-id="view-setup">
       <div id="setup-container">
-        <!-- Setup Left Sidebar -->
+        <!-- Calibrate Left Sidebar -->
         <aside id="setup-sidebar">
           <ul class="setup-nav-list">
-            <li class="setup-nav-item active" data-sub="install-firmware">Install Firmware</li>
-            <li class="setup-nav-item" data-sub="accel-calib">&gt;&gt; Accel Calibration</li>
+            <li class="setup-nav-item active" data-sub="accel-calib">&gt;&gt; Accel Calibration</li>
             <li class="setup-nav-item" data-sub="compass-calib">&gt;&gt; Compass Calibration</li>
             <li class="setup-nav-item" data-sub="radio-calib">&gt;&gt; Radio Calibration</li>
+            <li class="setup-nav-item" data-sub="esc-calib" style="color:#f39c12; font-weight:bold;">⚡ ESC Calibration</li>
             <li class="setup-nav-item" data-sub="flight-modes">&gt;&gt; Flight Modes</li>
             <li class="setup-nav-item" data-sub="failsafe">&gt;&gt; FailSafe &amp; Battery</li>
+            <li class="setup-nav-item" data-sub="install-firmware">Install Firmware</li>
           </ul>
         </aside>
 
@@ -758,6 +805,64 @@
                 <div class="rc-channel-row"><span>Ch 6: Aux Tuning</span><div class="rc-bar-track"><div id="rc-ch6-bar" class="rc-bar-fill" style="width:50%;"></div></div><b id="rc-ch6-val">1500 µs</b></div>
                 <div class="rc-channel-row"><span>Ch 7: Payload Drop</span><div class="rc-bar-track"><div id="rc-ch7-bar" class="rc-bar-fill" style="width:0%;"></div></div><b id="rc-ch7-val">1000 µs</b></div>
                 <div class="rc-channel-row"><span>Ch 8: E-Stop / RTL</span><div class="rc-bar-track"><div id="rc-ch8-bar" class="rc-bar-fill" style="width:0%;"></div></div><b id="rc-ch8-val">1000 µs</b></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ESC Calibration Subpanel -->
+          <div id="panel-esc-calib" class="setup-subpanel hidden">
+            <div class="calib-card">
+              <div class="calib-header">
+                <h3>⚡ Electronic Speed Controller (ESC) Calibration</h3>
+                <span id="esc-status-badge" class="calib-chip" style="color:#f39c12; border-color:#f39c12;">STANDBY</span>
+              </div>
+              <p class="calib-desc">Calibrates minimum (1000 µs) and maximum (2000 µs) throttle endpoints for all 4 brushless motor ESCs on the Pixhawk 6C flight controller.</p>
+
+              <!-- CRITICAL SAFETY WARNING BOX -->
+              <div class="esc-safety-box" style="background:#200707; border:2px solid #ef4444; border-radius:4px; padding:14px; margin-bottom:16px;">
+                <div style="display:flex; align-items:center; gap:8px; color:#ef4444; font-weight:bold; font-size:12.5px; margin-bottom:8px;">
+                  <span>⚠️ MANDATORY SAFETY CHECK: REMOVE ALL PROPELLERS!</span>
+                </div>
+                <p style="color:#fca5a5; font-size:11.5px; line-height:1.5; margin-bottom:12px;">
+                  Motors will spin up to full throttle (2000 µs PWM) during endpoint learning. Never perform ESC calibration with propellers attached!
+                </p>
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                  <label class="plan-check" style="color:#ffffff; font-weight:600; cursor:pointer;">
+                    <input type="checkbox" id="chk-esc-props-removed"> I confirm that ALL PROPELLERS are physically REMOVED from the drone.
+                  </label>
+                  <label class="plan-check" style="color:#ffffff; font-weight:600; cursor:pointer;">
+                    <input type="checkbox" id="chk-esc-power-ready"> Drone is powered via USB or ready for guided LiPo battery connection sequence.
+                  </label>
+                </div>
+              </div>
+
+              <!-- CALIBRATION CONTROLS -->
+              <div class="esc-controls-deck" style="display:flex; gap:10px; align-items:center; margin-bottom:16px;">
+                <button id="btn-esc-unlock" class="mp-btn mp-btn-orange" style="opacity:0.6; cursor:not-allowed;" disabled>🔒 Unlock Calibration</button>
+                <button id="btn-esc-start" class="mp-btn mp-btn-green hidden" style="font-weight:bold;">⚡ Start ESC Calibration</button>
+                <button id="btn-esc-abort" class="mp-btn btn-danger hidden">Abort Calibration</button>
+              </div>
+
+              <!-- PROGRESS & STEPPER -->
+              <div class="esc-progress-container" style="background:#161616; border:1px solid #333; border-radius:4px; padding:14px; margin-bottom:16px;">
+                <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:12px;">
+                  <span id="esc-step-label" style="color:#9ca3af;">Step 0 of 4: Safety Verification</span>
+                  <span id="esc-progress-pct" style="color:#39e75f; font-weight:bold;">0%</span>
+                </div>
+                <div class="calib-progress-track">
+                  <div id="esc-progress-bar" class="calib-progress-fill" style="width: 0%; background: linear-gradient(90deg, #f39c12, #39e75f);"></div>
+                </div>
+                <div id="esc-status-message" style="margin-top:10px; font-size:12px; color:#e2e8f0; font-family:Consolas, monospace;">
+                  Awaiting safety confirmation checkboxes to unlock...
+                </div>
+              </div>
+
+              <!-- 4 MOTOR STATUS TILES -->
+              <div class="esc-motors-grid" style="display:grid; grid-template-columns: repeat(4, 1fr); gap:10px;">
+                <div class="calib-metric-chip" id="motor-1-card">Motor 1 (Front-R): <b id="m1-pwm">1000 µs</b></div>
+                <div class="calib-metric-chip" id="motor-2-card">Motor 2 (Rear-L): <b id="m2-pwm">1000 µs</b></div>
+                <div class="calib-metric-chip" id="motor-3-card">Motor 3 (Front-L): <b id="m3-pwm">1000 µs</b></div>
+                <div class="calib-metric-chip" id="motor-4-card">Motor 4 (Rear-R): <b id="m4-pwm">1000 µs</b></div>
               </div>
             </div>
           </div>
@@ -980,15 +1085,21 @@
             Generates an optimal serpentine / lawnmower exploration trajectory to survey the entire arena for survivors.
           </p>
           <div class="survey-form-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:11.5px;">
-            <label>Arena Width (m): <br><input type="number" id="survey-width" value="20" class="plan-input-mini" style="width:75px; margin-top:3px;"></label>
-            <label>Arena Height (m): <br><input type="number" id="survey-height" value="20" class="plan-input-mini" style="width:75px; margin-top:3px;"></label>
-            <label>Cruising Alt (m): <br><input type="number" id="survey-alt" value="2.5" class="plan-input-mini" style="width:75px; margin-top:3px;"></label>
-            <label>Lane Spacing (m): <br><input type="number" id="survey-spacing" value="3.0" class="plan-input-mini" style="width:75px; margin-top:3px;"></label>
+            <label>Arena Width (m): <br><input type="number" id="survey-width" value="20" min="4" max="200" step="1" class="plan-input-mini" style="width:75px; margin-top:3px;"></label>
+            <label>Arena Height (m): <br><input type="number" id="survey-height" value="20" min="4" max="200" step="1" class="plan-input-mini" style="width:75px; margin-top:3px;"></label>
+            <label>Cruising Alt (m): <br><input type="number" id="survey-alt" value="2.5" min="0.5" max="50" step="0.1" class="plan-input-mini" style="width:75px; margin-top:3px;"></label>
+            <label>Lane Spacing (m): <br><input type="number" id="survey-spacing" value="3.0" min="0.5" max="25" step="0.5" class="plan-input-mini" style="width:75px; margin-top:3px;"></label>
+            <label style="grid-column:1 / span 2; margin-top:4px;" class="plan-check">
+              <input type="checkbox" id="survey-replace-mission" checked> Replace current mission with generated grid
+            </label>
           </div>
         </div>
-        <div class="modal-footer">
-          <button id="btn-survey-cancel" class="btn btn-secondary">CANCEL</button>
-          <button id="btn-survey-generate" class="btn btn-primary" style="background:#65a30d;">GENERATE SEARCH GRID</button>
+        <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center;">
+          <button id="btn-survey-clear" class="btn btn-secondary" style="background:#27272a; color:#ef4444;" title="Clear grid overlay">CLEAR GRID</button>
+          <div style="display:flex; gap:8px;">
+            <button id="btn-survey-cancel" class="btn btn-secondary">CANCEL</button>
+            <button id="btn-survey-generate" class="btn btn-primary" style="background:#65a30d;">GENERATE SEARCH GRID</button>
+          </div>
         </div>
       </div>
     </div>

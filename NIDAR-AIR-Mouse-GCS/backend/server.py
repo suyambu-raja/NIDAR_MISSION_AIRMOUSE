@@ -221,9 +221,9 @@ class GCSServer:
         self._setup_routes()
 
     def _setup_routes(self):
-        # Explicit index route & static assets
-        self.app.router.add_get('/', self._index_handler)
-        self.app.router.add_get('/index.html', self._index_handler)
+        # Explicit views routing for direct browser access & refresh
+        for view_route in ('/', '/index.html', '/data', '/plan', '/calibrate', '/setup', '/config', '/simulation', '/help'):
+            self.app.router.add_get(view_route, self._index_handler)
         self.app.router.add_get('/ws', self._websocket_handler)
         self.app.router.add_static('/', path=str(self.frontend_dir), name='static')
 
@@ -403,6 +403,7 @@ class GCSServer:
                 wps_out = [
                     {
                         "id": idx + 1,
+                        "name": "HOME" if idx == 0 else f"WAYPOINT {idx}",
                         "command": "WAYPOINT" if idx > 0 else "TAKEOFF",
                         "lat": 4.25015 + (pt[1] - 1.25) * 0.00008,
                         "lon": 5.89985 + (pt[0] - 1.25) * 0.00008,
@@ -430,6 +431,60 @@ class GCSServer:
             await self._log_event("INFO", "RADIO", "Calibrating RF link channels and power levels...")
             await asyncio.sleep(0.4)
             await self._log_event("SUCCESS", "RADIO", "Radio Calibration Nominal: 915 MHz, 20 dBm, 57600 baud, 100% link budget")
+        elif norm_action in ("calibrate_esc", "esc_calibration"):
+            confirm_props = bool(params.get("confirm_props_removed", False))
+            if not confirm_props:
+                await self._log_event("ERROR", "SAFETY", "ESC Calibration REJECTED: Propellers must be confirmed removed!")
+                await self.queue.put_high({
+                    "type": "esc_calibration_status",
+                    "status": "error",
+                    "error": "Safety Interlock: Propellers must be confirmed removed before starting ESC calibration.",
+                    "progress": 0
+                })
+            else:
+                await self._log_event("WARNING", "ESC", "ESC Calibration sequence initialized. Safety interlock cleared.")
+                await self.queue.put_high({
+                    "type": "esc_calibration_status",
+                    "status": "step_1",
+                    "step": 1,
+                    "message": "FCU Armed for ESC Calibration. Setting ESC_CALIBRATION=3 (Auto-Calibrate mode)...",
+                    "progress": 25
+                })
+                await asyncio.sleep(0.7)
+                await self._log_event("INFO", "ESC", "Transmitting Max Throttle (2000µs PWM) to all 4 ESCs...")
+                await self.queue.put_high({
+                    "type": "esc_calibration_status",
+                    "status": "step_2",
+                    "step": 2,
+                    "message": "Max Throttle (2000µs PWM) dispatched. Power-cycle battery / awaiting ESC tones...",
+                    "progress": 55,
+                    "pwm": 2000
+                })
+                await asyncio.sleep(1.0)
+                await self._log_event("INFO", "ESC", "Transmitting Min Throttle (1000µs PWM) to store endpoint limits...")
+                await self.queue.put_high({
+                    "type": "esc_calibration_status",
+                    "status": "step_3",
+                    "step": 3,
+                    "message": "Min Throttle (1000µs PWM) dispatched. Writing endpoints to EEPROM...",
+                    "progress": 85,
+                    "pwm": 1000
+                })
+                await asyncio.sleep(0.8)
+                await self._log_event("SUCCESS", "ESC", "ESC Calibration complete! All 4 motor ESC endpoints synchronized (1000µs - 2000µs).")
+                await self.queue.put_high({
+                    "type": "esc_calibration_status",
+                    "status": "success",
+                    "step": 4,
+                    "message": "Calibration Successful! All 4 motor ESC endpoints memorized (1000µs - 2000µs).",
+                    "progress": 100,
+                    "motors": [
+                        {"id": 1, "status": "CALIBRATED", "min_pwm": 1000, "max_pwm": 2000},
+                        {"id": 2, "status": "CALIBRATED", "min_pwm": 1000, "max_pwm": 2000},
+                        {"id": 3, "status": "CALIBRATED", "min_pwm": 1000, "max_pwm": 2000},
+                        {"id": 4, "status": "CALIBRATED", "min_pwm": 1000, "max_pwm": 2000}
+                    ]
+                })
         elif norm_action == "set_parameters":
             p_dict = params.get("parameters", {})
             await self._log_event("SUCCESS", "PARAMS", f"Updated {len(p_dict)} parameters in FCU Non-Volatile Memory (RAM/EEPROM)")
