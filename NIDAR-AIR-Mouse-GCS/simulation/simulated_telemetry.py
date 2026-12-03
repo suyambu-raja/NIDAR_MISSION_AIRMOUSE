@@ -6,7 +6,28 @@ import math
 import random
 import time
 from typing import List, Tuple, Optional
-from PySide6.QtCore import QObject, Signal, QTimer
+try:
+    from PySide6.QtCore import QObject, Signal, QTimer
+except ImportError:
+    class Signal:  # type: ignore[no-redef]
+        def __init__(self, *args, **kwargs):
+            self._callbacks = []
+        def connect(self, fn):
+            self._callbacks.append(fn)
+        def emit(self, *args, **kwargs):
+            for fn in list(self._callbacks):
+                fn(*args, **kwargs)
+
+    class QObject:  # type: ignore[no-redef]
+        def __init__(self, parent=None):
+            pass
+
+    class QTimer:  # type: ignore[no-redef]
+        def __init__(self, parent=None):
+            self.timeout = Signal()
+        def setInterval(self, ms): pass
+        def start(self): pass
+        def stop(self): pass
 from communication.message_models import TelemetryData
 from mission.mission_state import MissionState
 

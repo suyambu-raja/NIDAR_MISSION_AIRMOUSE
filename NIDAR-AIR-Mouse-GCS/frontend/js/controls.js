@@ -16,6 +16,8 @@ class GCSControls {
     this.map = mapRenderer;
     this.survivorManager = survivorManager;
     this.isConnected = false;
+    this.operatingProfile = "SIMULATION";
+    this.hardwareAvailable = false;
 
     // Connect Button & Ribbon
     this.btnConnect = document.getElementById("btn-toggle-connect");
@@ -98,6 +100,11 @@ class GCSControls {
     // Listen for WebSocket messages related to ESC calibration
     if (this.ws) {
       this.ws.on("esc_calibration_status", (data) => this._handleEscStatus(data));
+      this.ws.on("command_blocked", (data) => {
+        if (data && data.reason) {
+          alert(`⛔ [HARDWARE LOCKED] ${data.reason}`);
+        }
+      });
     }
   }
 
@@ -1383,6 +1390,54 @@ class GCSControls {
     if (this.map) {
       this.map.layerMode = (mode === "SIMULATION") ? "slam" : "satellite";
     }
+  }
+
+  isHardwareLocked() {
+    return this.operatingProfile === "HARDWARE" && !this.hardwareAvailable;
+  }
+
+  setHardwareStatus(profile, hardwareAvailable) {
+    this.operatingProfile = String(profile || "SIMULATION").toUpperCase();
+    this.hardwareAvailable = Boolean(hardwareAvailable);
+    this._updateHardwareCommandLocks();
+  }
+
+  _updateHardwareCommandLocks() {
+    const locked = this.isHardwareLocked();
+    const isHwProfile = this.operatingProfile === "HARDWARE";
+
+    // Disable real calibration & flight controls when HARDWARE mode has no connected FCU/RF
+    const hwLockedIds = [
+      "btn-arm", "btn-disarm", "btn-takeoff", "btn-land",
+      "btn-auto", "btn-guided", "btn-loiter", "btn-rtl",
+      "btn-start-mission", "btn-drop-payload", "btn-reboot-fcu",
+      "btn-plan-write", "btn-plan-write-fast",
+      "btn-accel-next-step", "btn-compass-start", "btn-compass-done",
+      "btn-radio-start-calib", "btn-esc-unlock", "btn-save-flight-modes",
+    ];
+    hwLockedIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (locked) {
+        el.disabled = true;
+        el.style.opacity = "0.45";
+        el.style.cursor = "not-allowed";
+        el.title = "Disabled: Pixhawk 6C / SiK RF hardware disconnected";
+      } else if (id !== "btn-esc-unlock") {
+        el.disabled = false;
+        el.style.opacity = "1.0";
+        el.style.cursor = "pointer";
+      }
+    });
+
+    // Simulation-only triggers are always disabled in HARDWARE profile
+    ["btn-sim-survivor", "btn-sim-start", "btn-sim-reset", "btn-sim-inject-victim"].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.disabled = isHwProfile;
+      el.style.opacity = isHwProfile ? "0.40" : "1.0";
+      el.style.cursor = isHwProfile ? "not-allowed" : "pointer";
+    });
   }
 }
 

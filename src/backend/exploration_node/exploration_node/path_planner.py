@@ -224,12 +224,11 @@ class PathPlanner:
         # Start: safe only if FREE
         safe = [data[i] == CELL_FREE for i in range(total)]
 
-        # Inflate walls by SAFETY_CELLS
-        # For each occupied cell, mark its neighbourhood as unsafe
+        # Inflate walls (prob >= 50) by SAFETY_CELLS
         s = SAFETY_CELLS
         for row in range(height):
             for col in range(width):
-                if data[row * width + col] == CELL_OCCUPIED:
+                if data[row * width + col] >= 50:
                     # Mark a (2s+1)x(2s+1) box around this wall cell as unsafe
                     for dr in range(-s, s + 1):
                         for dc in range(-s, s + 1):

@@ -19,7 +19,7 @@ class GCSCameraView {
       this.btnPipToggle.addEventListener("click", () => {
         this.activePipCam = this.activePipCam === "rgb" ? "thermal" : "rgb";
         if (this.pipTitle) {
-          this.pipTitle.textContent = this.activePipCam === "rgb" ? "FPV: RGB (OAK-D)" : "FPV: FLIR Thermal";
+          this.pipTitle.textContent = this.activePipCam === "rgb" ? "FPV: RGB CAMERA" : "FPV: MLX90640 Thermal (32x24)";
         }
       });
     }
@@ -28,22 +28,23 @@ class GCSCameraView {
   updateFrame(payload) {
     const camId = payload.camera_id;
     const b64 = payload.frame_base64;
-    const src = `data:image/jpeg;base64,${b64}`;
+    const src = b64 ? `data:image/jpeg;base64,${b64}` : "";
+    const statusText = payload.status === "LIVE" ? "LIVE" : (payload.status === "SIMULATED" ? "SIM" : "NO SIGNAL");
 
     if (camId === "rgb") {
-      if (this.rgbImg) this.rgbImg.src = src;
+      if (this.rgbImg && src) this.rgbImg.src = src;
       if (this.rgbBadge) {
-        this.rgbBadge.textContent = payload.status === "LIVE" ? "LIVE" : "SIM";
+        this.rgbBadge.textContent = statusText;
       }
-      if (this.pipImg && this.activePipCam === "rgb") {
+      if (this.pipImg && src && this.activePipCam === "rgb") {
         this.pipImg.src = src;
       }
     } else if (camId === "thermal") {
-      if (this.thermalImg) this.thermalImg.src = src;
+      if (this.thermalImg && src) this.thermalImg.src = src;
       if (this.thermalBadge) {
-        this.thermalBadge.textContent = payload.status === "LIVE" ? "LIVE" : "SIM";
+        this.thermalBadge.textContent = statusText;
       }
-      if (this.pipImg && this.activePipCam === "thermal") {
+      if (this.pipImg && src && this.activePipCam === "thermal") {
         this.pipImg.src = src;
       }
     }

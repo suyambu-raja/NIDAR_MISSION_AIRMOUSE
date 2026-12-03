@@ -3,13 +3,13 @@
   "webcam_index": 0,
   "webcam_width": 640,
   "webcam_height": 480,
-  "yolo_model_path": "src/backend/detection_node/human_dataset/best.pt",
+  "yolo_model_path": "",
   "yolo_confidence": 0.45,
-  "rtsp_url": "rtsp://admin:password@192.168.x.x/stream1",
+  "rtsp_url": "",
   "general": {
     "app_name": "NIDAR AirMouse GCS",
     "callsign": "AIRMOUSE-ALPHA",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "mode": "SIMULATION"
   },
   "communication": {
@@ -31,8 +31,8 @@
     "grid_rows": 8
   },
   "safety": {
-    "battery_warning_percent": 20.0,
-    "battery_critical_percent": 10.0,
+    "battery_warning_percent": 25.0,
+    "battery_critical_percent": 15.0,
     "telemetry_timeout_seconds": 2.0,
     "map_timeout_seconds": 3.0,
     "video_timeout_seconds": 2.0,
@@ -46,13 +46,164 @@
     "webcam_index": 0,
     "webcam_width": 640,
     "webcam_height": 480,
-    "yolo_model_path": "src/backend/detection_node/human_dataset/best.pt",
+    "yolo_model_path": "",
     "yolo_confidence": 0.45,
-    "rtsp_url": "rtsp://admin:password@192.168.x.x/stream1"
+    "rtsp_url": ""
   },
   "simulation": {
     "drone_speed_mps": 0.7,
     "battery_drain_rate_percent_per_min": 3.5,
     "noise_enabled": true
+  },
+  "hardware": {
+    "compute": {
+      "platform": "Raspberry Pi 5",
+      "ram_gb": 8,
+      "ai_accelerator": "Raspberry Pi AI HAT+ 13 TOPS",
+      "npu_chip": "Hailo-8L",
+      "npu_tops": 13.0,
+      "inference_backend": "auto",
+      "hailo_device": "/dev/hailo0",
+      "hailo_hef_path": ""
+    },
+    "thermal": {
+      "model": "MLX90640",
+      "interface": "I2C",
+      "i2c_bus": 1,
+      "i2c_address": "0x33",
+      "width": 32,
+      "height": 24,
+      "refresh_rate_hz": 8,
+      "emissivity": 0.95,
+      "human_temp_min_c": 32.0,
+      "human_temp_max_c": 42.0
+    },
+    "flight_controller": {
+      "model": "Holybro Pixhawk 6C",
+      "firmware": "ArduPilot",
+      "fcu_url": "/dev/ttyACM0",
+      "baud": 921600,
+      "mavlink_sysid": 1,
+      "mavlink_compid": 1
+    },
+    "power": {
+      "power_module": "PM02",
+      "esc_model": "T-Motor F55A Pro III 4-in-1",
+      "esc_protocol": "DShot600",
+      "battery_chemistry": "LiPo",
+      "battery_cells": 6,
+      "battery_capacity_mah": 10000,
+      "cell_full_v": 4.2,
+      "cell_nominal_v": 3.7,
+      "cell_warning_v": 3.55,
+      "cell_critical_v": 3.4,
+      "voltage_full_v": 25.2,
+      "voltage_nominal_v": 22.2,
+      "voltage_warning_v": 21.3,
+      "voltage_critical_v": 20.4
+    },
+    "radio": {
+      "model": "SiK Telemetry Radio",
+      "frequency_mhz": 433,
+      "tx_power_mw": 100,
+      "serial_port": "COM3",
+      "linux_serial_port": "/dev/ttyUSB0",
+      "baud": 57600,
+      "air_data_rate_kbps": 64,
+      "link_timeout_seconds": 2.5,
+      "reconnect_interval_seconds": 1.0,
+      "cmd_ack_timeout_seconds": 1.5,
+      "allow_video_over_rf": false
+    },
+    "optional_sensors": {
+      "lidar": {
+        "availability": "UNCONFIRMED",
+        "enabled": false,
+        "required": false,
+        "interface": "unconfirmed",
+        "device": "",
+        "driver": "",
+        "topic": "/scan",
+        "notes": "2D LiDAR availability unconfirmed; SLAM scan dependency is optional"
+      },
+      "rgb_camera": {
+        "availability": "UNCONFIRMED",
+        "enabled": false,
+        "required": false,
+        "interface": "unconfirmed",
+        "device": "",
+        "driver": "",
+        "topic": "/camera/image_raw",
+        "notes": "RGB camera availability unconfirmed"
+      },
+      "stereo_camera": {
+        "availability": "UNCONFIRMED",
+        "enabled": false,
+        "required": false,
+        "interface": "unconfirmed",
+        "device": "",
+        "driver": "",
+        "topic": "/camera/depth/image_raw",
+        "notes": "Stereo depth camera availability unconfirmed"
+      },
+      "optical_flow": {
+        "availability": "UNCONFIRMED",
+        "enabled": false,
+        "required": false,
+        "interface": "unconfirmed",
+        "device": "",
+        "driver": "",
+        "topic": "/mavros/px4flow/raw/optical_flow_rad",
+        "notes": "Optical flow sensor availability unconfirmed"
+      },
+      "downward_rangefinder": {
+        "availability": "UNCONFIRMED",
+        "enabled": false,
+        "required": false,
+        "interface": "unconfirmed",
+        "device": "",
+        "driver": "",
+        "topic": "/mavros/rangefinder/rangefinder",
+        "notes": "Downward rangefinder availability unconfirmed"
+      }
+    }
+  },
+  "profiles": {
+    "simulation": {
+      "name": "SIMULATION",
+      "allow_simulation_data": true,
+      "enable_sim_telemetry": true,
+      "enable_sim_map": true,
+      "enable_sim_video": true,
+      "enable_sim_radio": true,
+      "mavlink_connection": "udp:127.0.0.1:14550",
+      "video_source": "simulation",
+      "slam_mode": "SIMULATION"
+    },
+    "hardware": {
+      "name": "HARDWARE",
+      "allow_simulation_data": false,
+      "enable_sim_telemetry": false,
+      "enable_sim_map": false,
+      "enable_sim_video": false,
+      "enable_sim_radio": false,
+      "mavlink_connection": "serial",
+      "video_source": "hardware",
+      "slam_mode": "REALTIME"
+    }
+  },
+  "resource_monitor": {
+    "enabled": true,
+    "poll_interval_sec": 2.0,
+    "cpu_warning_pct": 80.0,
+    "cpu_critical_pct": 95.0,
+    "ram_warning_pct": 80.0,
+    "ram_critical_pct": 92.0,
+    "temp_warning_c": 75.0,
+    "temp_critical_c": 82.0,
+    "storage_warning_pct": 85.0,
+    "storage_critical_pct": 95.0,
+    "storage_path": "/",
+    "thermal_zone_path": "/sys/class/thermal/thermal_zone0/temp"
   }
 }

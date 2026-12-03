@@ -6,7 +6,20 @@ import math
 import time
 from typing import List, Tuple, Optional
 import numpy as np
-from PySide6.QtCore import QTimer
+try:
+    from PySide6.QtCore import QTimer
+except ImportError:
+    class QTimer:  # type: ignore[no-redef]
+        def __init__(self, parent=None):
+            pass
+        def setInterval(self, ms): pass
+        @property
+        def timeout(self):
+            class _Sig:
+                def connect(self, fn): pass
+            return _Sig()
+        def start(self): pass
+        def stop(self): pass
 from mapping.occupancy_grid import OccupancyGrid
 from mapping.map_provider import BaseMapProvider
 from communication.message_models import MapData

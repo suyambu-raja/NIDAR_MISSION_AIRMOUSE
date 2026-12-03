@@ -1,0 +1,11 @@
+# NIDAR AirMouse — Raspberry Pi 5 (ARM64) Python Dependencies
+# Jetson/CUDA/TensorRT dependencies are excluded from this production profile.
+numpy>=1.24.0,<2.0.0
+opencv-python-headless>=4.8.0
+PyYAML>=6.0.1
+aiohttp>=3.9.0
+pyserial>=3.5
+pymavlink>=2.4.41
+psutil>=5.9.0
+smbus2>=0.4.3; platform_system == "Linux"
+# Note: hailo_platform (HailoRT) and rclpy (ROS 2 Humble) are provided by system packages on Raspberry Pi 5 OS.

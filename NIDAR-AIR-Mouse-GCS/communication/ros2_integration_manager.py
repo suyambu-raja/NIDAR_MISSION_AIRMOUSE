@@ -64,8 +64,15 @@ class ROS2IntegrationManager:
         self._running = True
 
         if not ROS2_AVAILABLE:
+            is_hw = bool(
+                self.server
+                and getattr(self.server, "is_hardware_mode", False)
+            )
             print("[ROS2IntegrationManager] Notice: rclpy not installed in environment.")
-            print("[ROS2IntegrationManager] Seamlessly using built-in SIMULATION fallback engine.")
+            if is_hw:
+                print("[ROS2IntegrationManager] HARDWARE profile active — simulation fallback disabled; ROS 2 link DISCONNECTED.")
+            else:
+                print("[ROS2IntegrationManager] Seamlessly using built-in SIMULATION fallback engine.")
             self.command_bridge = CommandBridgeNode()
             return
 

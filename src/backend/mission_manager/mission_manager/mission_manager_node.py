@@ -51,8 +51,17 @@ import sys
 import json
 import time
 import math
+import shutil
+import pathlib
 from enum import Enum, auto
 from typing import Optional, Dict, Any, List, Tuple
+
+try:
+    import psutil
+    _PSUTIL_AVAILABLE = True
+except ImportError:
+    psutil = None
+    _PSUTIL_AVAILABLE = False
 
 import rclpy
 from rclpy.node import Node
@@ -114,17 +123,47 @@ class MissionManagerNode(Node):
         # ---------------------------------------------------------------------
         # Parameters
         # ---------------------------------------------------------------------
+        self.declare_parameter("operating_profile", "SIMULATION")
         self.declare_parameter("max_survivors", 6)
         self.declare_parameter("takeoff_altitude", 2.5)
         self.declare_parameter("loop_rate_hz", 2.0)
         self.declare_parameter("auto_start", False)
         self.declare_parameter("battery_critical_pct", 15.0)
+        self.declare_parameter("battery_nominal_voltage", 22.2)
+        self.declare_parameter("lidar_availability", "UNCONFIRMED")
+        self.declare_parameter("rgb_camera_availability", "UNCONFIRMED")
+        self.declare_parameter("stereo_camera_availability", "UNCONFIRMED")
+        self.declare_parameter("optical_flow_availability", "UNCONFIRMED")
+        self.declare_parameter("rangefinder_availability", "UNCONFIRMED")
+        self.declare_parameter("resource_monitor_enabled", True)
+        self.declare_parameter("cpu_warning_pct", 80.0)
+        self.declare_parameter("ram_warning_pct", 80.0)
+        self.declare_parameter("temp_warning_c", 75.0)
+        self.declare_parameter("storage_warning_pct", 85.0)
+        self.declare_parameter("storage_path", "/")
+        self.declare_parameter("thermal_zone_path", "/sys/class/thermal/thermal_zone0/temp")
 
+        self._operating_profile = str(self.get_parameter("operating_profile").value).upper()
         self._max_survivors = int(self.get_parameter("max_survivors").value)
         self._takeoff_altitude = float(self.get_parameter("takeoff_altitude").value)
         self._loop_rate = float(self.get_parameter("loop_rate_hz").value)
         self._auto_start = bool(self.get_parameter("auto_start").value)
         self._battery_critical = float(self.get_parameter("battery_critical_pct").value)
+        self._battery_nominal_v = float(self.get_parameter("battery_nominal_voltage").value)
+        self._optional_availability = {
+            "lidar": str(self.get_parameter("lidar_availability").value).upper(),
+            "rgb_camera": str(self.get_parameter("rgb_camera_availability").value).upper(),
+            "stereo_camera": str(self.get_parameter("stereo_camera_availability").value).upper(),
+            "optical_flow": str(self.get_parameter("optical_flow_availability").value).upper(),
+            "downward_rangefinder": str(self.get_parameter("rangefinder_availability").value).upper(),
+        }
+        self._resource_monitor_enabled = bool(self.get_parameter("resource_monitor_enabled").value)
+        self._cpu_warn_pct = float(self.get_parameter("cpu_warning_pct").value)
+        self._ram_warn_pct = float(self.get_parameter("ram_warning_pct").value)
+        self._temp_warn_c = float(self.get_parameter("temp_warning_c").value)
+        self._storage_warn_pct = float(self.get_parameter("storage_warning_pct").value)
+        self._storage_path = str(self.get_parameter("storage_path").value)
+        self._thermal_zone_path = str(self.get_parameter("thermal_zone_path").value)
 
         # ---------------------------------------------------------------------
         # State tracking
@@ -137,7 +176,7 @@ class MissionManagerNode(Node):
 
         # Vehicle & Sensor status
         self._battery_pct: float = 100.0
-        self._battery_voltage: float = 16.8
+        self._battery_voltage: float = self._battery_nominal_v
         self._current_pose: Optional[PoseStamped] = None
         self._armed: bool = False
         self._fcu_connected: bool = False
@@ -175,7 +214,7 @@ class MissionManagerNode(Node):
         # ---------------------------------------------------------------------
         self.create_subscription(PoseStamped, "/drone_pose", self._on_drone_pose, volatile_qos)
         self.create_subscription(BatteryState, "/battery_status", self._on_battery_status, volatile_qos)
-        self.create_subscription(SurvivorArray, "/confirmed_survivors", self._on_confirmed_survivors, reliable_qos)
+        self.create_subscription(SurvivorArray, "/confirmed_survivors", self._on_confirmed_survivors, volatile_qos)
         self.create_subscription(SurvivorGridArray, "/survivor_grid_locations", self._on_survivor_grid, reliable_qos)
         self.create_subscription(String, "/exploration_status", self._on_exploration_status, reliable_qos)
         self.create_subscription(String, "/failsafe/status", self._on_failsafe_status, reliable_qos)
@@ -224,9 +263,10 @@ class MissionManagerNode(Node):
         self._last_pose_time = time.time()
 
     def _on_battery_status(self, msg: BatteryState) -> None:
-        self._battery_voltage = float(msg.voltage) if msg.voltage > 0 else 16.8
+        self._battery_voltage = float(msg.voltage) if msg.voltage > 0 else self._battery_nominal_v
         pct = float(msg.percentage)
-        self._battery_pct = pct * 100.0 if pct <= 1.0 else pct
+        if pct >= 0.0:
+            self._battery_pct = pct * 100.0 if pct <= 1.0 else max(0.0, min(100.0, pct))
         self._last_battery_time = time.time()
 
     def _on_confirmed_survivors(self, msg: SurvivorArray) -> None:
@@ -304,9 +344,12 @@ class MissionManagerNode(Node):
                 self.get_logger().info(f"Self-check passed: {reason}. System READY.")
                 self._transition_to(RescueMissionState.READY)
             elif elapsed_in_state > 10.0:
-                # If in simulation or testing, allow transition to READY after timeout
-                self.get_logger().info("Self-check completed (simulation/test fallback). READY.")
-                self._transition_to(RescueMissionState.READY)
+                if self._operating_profile == "HARDWARE":
+                    self.get_logger().warn(f"HARDWARE readiness blocked in SELF_CHECK: {reason}")
+                else:
+                    # In SIMULATION/test mode, allow transition to READY after timeout
+                    self.get_logger().info("Self-check completed (simulation/test fallback). READY.")
+                    self._transition_to(RescueMissionState.READY)
 
         # 3. State: READY -> Waits for mission start command
         elif self._state == RescueMissionState.READY:
@@ -319,14 +362,24 @@ class MissionManagerNode(Node):
             if self._current_pose:
                 current_alt = float(self._current_pose.pose.position.z)
 
-            # Check if reached altitude or elapsed timeout (simulation mode)
-            if current_alt >= (self._takeoff_altitude * 0.75) or elapsed_in_state > 5.0:
+            # Check if reached altitude or elapsed timeout (simulation only)
+            if current_alt >= (self._takeoff_altitude * 0.75) or (
+                self._operating_profile != "HARDWARE" and elapsed_in_state > 5.0
+            ):
                 self.get_logger().info(f"Takeoff verified at altitude {current_alt:.2f}m. Proceeding to LOCALIZE.")
                 self._transition_to(RescueMissionState.LOCALIZE)
 
         # 5. State: LOCALIZE -> Verifies SLAM map and GPS-denied pose lock
         elif self._state == RescueMissionState.LOCALIZE:
-            if self._current_pose is not None or elapsed_in_state > 2.0:
+            has_fresh_pose = self._current_pose is not None and (
+                self._operating_profile != "HARDWARE" or (now - self._last_pose_time) < 3.0
+            )
+            has_map = self._operating_profile != "HARDWARE" or (
+                self._last_map_time > 0.0 and (now - self._last_map_time) < 4.0
+            )
+            if (has_fresh_pose and has_map) or (
+                self._operating_profile != "HARDWARE" and elapsed_in_state > 2.0
+            ):
                 self.get_logger().info("GPS-denied EKF localization locked. Beginning EXPLORE.")
                 self._transition_to(RescueMissionState.EXPLORE)
 
@@ -408,9 +461,33 @@ class MissionManagerNode(Node):
         if self._battery_pct < self._battery_critical:
             return False, f"Battery too low ({self._battery_pct:.1f}%)"
 
-        # Check sensors presence
-        has_pose = (now - self._last_pose_time) < 5.0
-        has_battery = (now - self._last_battery_time) < 5.0
+        has_pose = self._last_pose_time > 0.0 and (now - self._last_pose_time) < 5.0
+        has_battery = self._last_battery_time > 0.0 and (now - self._last_battery_time) < 5.0
+
+        if self._operating_profile == "HARDWARE":
+            fcu_live = self._fcu_connected and self._last_fcu_state_time > 0.0 and (now - self._last_fcu_state_time) < 5.0
+            if not fcu_live:
+                return False, "Pixhawk 6C / MAVROS link disconnected or stale"
+            if not has_battery:
+                return False, "PM02 battery telemetry unavailable"
+            if not has_pose or self._current_pose is None:
+                return False, "Localization pose unavailable"
+            has_map = self._last_map_time > 0.0 and (now - self._last_map_time) < 4.0
+            if not has_map:
+                return False, "SLAM occupancy grid unavailable"
+            localization_confirmed = any(
+                self._optional_availability.get(key) in ("AVAILABLE", "CONNECTED", "CONFIRMED")
+                for key in ("lidar", "stereo_camera", "optical_flow")
+            )
+            obstacle_confirmed = any(
+                self._optional_availability.get(key) in ("AVAILABLE", "CONNECTED", "CONFIRMED")
+                for key in ("lidar", "stereo_camera", "downward_rangefinder")
+            )
+            if not localization_confirmed:
+                return False, "Localization sensors unconfirmed/unavailable in HARDWARE profile"
+            if not obstacle_confirmed:
+                return False, "Obstacle-detection sensors unconfirmed/unavailable in HARDWARE profile"
+            return True, "All hardware flight-readiness checks passed"
 
         if not has_pose and self._current_pose is None:
             return False, "Waiting for initial pose estimate"
@@ -433,14 +510,25 @@ class MissionManagerNode(Node):
             req = Trigger.Request()
             self._cli_rtl.call_async(req)
 
-    def _start_mission(self) -> None:
-        """Starts autonomous mission flow."""
+    def _start_mission(self) -> Tuple[bool, str]:
+        """Starts autonomous mission flow after enforcing hardware readiness gates."""
+        if self._operating_profile == "HARDWARE":
+            health_ok, reason = self._evaluate_preflight_health()
+            if not health_ok:
+                self.get_logger().error(f"Mission start rejected (HARDWARE readiness gate): {reason}")
+                return False, reason
+            if not (self._cli_arm.service_is_ready() and self._cli_takeoff.service_is_ready()):
+                msg = "MAVROS bridge flight services (/arm, /takeoff) not ready in HARDWARE profile"
+                self.get_logger().error(msg)
+                return False, msg
+
         self._is_active = True
         self._mission_start_time = time.time()
         self.get_logger().info("Initiating Autonomous Takeoff & Mission Execution...")
         self._command_flight_action("ARM")
         self._command_flight_action("TAKEOFF")
         self._transition_to(RescueMissionState.TAKEOFF)
+        return True, f"Mission started. State transitioned to {self._state.value}."
 
     # =========================================================================
     # Service Handlers
@@ -448,9 +536,9 @@ class MissionManagerNode(Node):
 
     def _handle_start(self, request: Trigger.Request, response: Trigger.Response) -> Trigger.Response:
         if self._state in (RescueMissionState.READY, RescueMissionState.PAUSED):
-            self._start_mission()
-            response.success = True
-            response.message = f"Mission started. State transitioned to {self._state.value}."
+            started, message = self._start_mission()
+            response.success = started
+            response.message = message
         else:
             response.success = False
             response.message = f"Cannot start mission from state {self._state.value}."
@@ -531,23 +619,129 @@ class MissionManagerNode(Node):
         msg.data = json.dumps(telemetry)
         self._pub_state_json.publish(msg)
 
-        # 3. 9-Subsystem Sensor Health Grid
-        health_payload = {
-            "timestamp": round(now, 3),
-            "lidar_health": (now - self._last_map_time) < 4.0 or self._last_map_time == 0.0,
-            "rgb_camera_health": (now - self._last_raw_detection_time) < 10.0 or self._last_raw_detection_time == 0.0,
-            "thermal_camera_health": (now - self._last_confirmed_detection_time) < 10.0 or self._last_confirmed_detection_time == 0.0,
-            "oakd_depth_health": True,
-            "imu_health": (now - self._last_pose_time) < 3.0 or self._last_pose_time == 0.0,
-            "optical_flow_health": True,
-            "rangefinder_health": (self._current_pose is not None and self._current_pose.pose.position.z >= 0.0),
-            "telemetry_health": (now - self._last_fcu_state_time) < 5.0 or self._last_fcu_state_time == 0.0,
-            "flight_controller_health": self._fcu_connected or (now - self._last_fcu_state_time) < 5.0,
-            "battery_health": self._battery_pct > self._battery_critical,
-        }
+        # 3. Sensor Health Grid (reports DISCONNECTED/UNVERIFIED in HARDWARE profile)
+        is_hw = self._operating_profile == "HARDWARE"
+
+        def _opt_status(key: str, live: bool) -> str:
+            if live:
+                return "HEALTHY"
+            avail = self._optional_availability.get(key, "UNCONFIRMED")
+            if avail == "UNCONFIRMED":
+                return "UNVERIFIED"
+            if avail == "DISABLED":
+                return "DISABLED"
+            return "DISCONNECTED"
+
+        lidar_live = self._last_map_time > 0.0 and (now - self._last_map_time) < 4.0
+        rgb_live = self._last_raw_detection_time > 0.0 and (now - self._last_raw_detection_time) < 10.0
+        thermal_live = self._last_confirmed_detection_time > 0.0 and (now - self._last_confirmed_detection_time) < 10.0
+        imu_live = self._last_pose_time > 0.0 and (now - self._last_pose_time) < 3.0
+        fcu_live = self._fcu_connected or (self._last_fcu_state_time > 0.0 and (now - self._last_fcu_state_time) < 5.0)
+        rangefinder_live = self._current_pose is not None and self._current_pose.pose.position.z >= 0.0
+
+        if is_hw:
+            health_payload = {
+                "timestamp": round(now, 3),
+                "operating_profile": self._operating_profile,
+                "lidar_health": lidar_live,
+                "rgb_camera_health": rgb_live,
+                "thermal_camera_health": thermal_live,
+                "oakd_depth_health": False,
+                "stereo_camera_health": False,
+                "imu_health": imu_live,
+                "optical_flow_health": False,
+                "rangefinder_health": False,
+                "telemetry_health": fcu_live,
+                "flight_controller_health": fcu_live,
+                "battery_health": (self._last_battery_time > 0.0) and (self._battery_pct > self._battery_critical),
+                "sensor_statuses": {
+                    "flight_controller": "CONNECTED" if fcu_live else "DISCONNECTED",
+                    "thermal_array_mlx90640": "CONNECTED" if thermal_live else "DISCONNECTED",
+                    "lidar": _opt_status("lidar", lidar_live),
+                    "rgb_camera": _opt_status("rgb_camera", rgb_live),
+                    "stereo_camera": _opt_status("stereo_camera", False),
+                    "optical_flow": _opt_status("optical_flow", False),
+                    "downward_rangefinder": _opt_status("downward_rangefinder", False),
+                },
+            }
+        else:
+            health_payload = {
+                "timestamp": round(now, 3),
+                "operating_profile": self._operating_profile,
+                "lidar_health": lidar_live or self._last_map_time == 0.0,
+                "rgb_camera_health": rgb_live or self._last_raw_detection_time == 0.0,
+                "thermal_camera_health": thermal_live or self._last_confirmed_detection_time == 0.0,
+                "oakd_depth_health": False,
+                "stereo_camera_health": False,
+                "imu_health": imu_live or self._last_pose_time == 0.0,
+                "optical_flow_health": False,
+                "rangefinder_health": rangefinder_live,
+                "telemetry_health": fcu_live or self._last_fcu_state_time == 0.0,
+                "flight_controller_health": fcu_live,
+                "battery_health": self._battery_pct > self._battery_critical,
+                "sensor_statuses": {
+                    "flight_controller": "SIMULATED",
+                    "thermal_array_mlx90640": "SIMULATED",
+                    "lidar": _opt_status("lidar", lidar_live),
+                    "rgb_camera": _opt_status("rgb_camera", rgb_live),
+                    "stereo_camera": _opt_status("stereo_camera", False),
+                    "optical_flow": _opt_status("optical_flow", False),
+                    "downward_rangefinder": _opt_status("downward_rangefinder", False),
+                },
+            }
         health_msg = String()
+        if self._resource_monitor_enabled:
+            health_payload["system_resources"] = self._sample_system_resources()
         health_msg.data = json.dumps(health_payload)
         self._pub_sensor_health.publish(health_msg)
+
+    def _sample_system_resources(self) -> Dict[str, Any]:
+        """Collects Raspberry Pi 5 / host CPU, RAM, temperature, and storage telemetry."""
+        cpu_pct = 0.0
+        ram_pct = 0.0
+        if _PSUTIL_AVAILABLE and psutil is not None:
+            try:
+                cpu_pct = round(float(psutil.cpu_percent(interval=None)), 1)
+                ram_pct = round(float(psutil.virtual_memory().percent), 1)
+            except Exception:
+                pass
+
+        temp_c: Optional[float] = None
+        tz = pathlib.Path(self._thermal_zone_path)
+        if tz.exists():
+            try:
+                raw = float(tz.read_text(encoding="utf-8", errors="ignore").strip())
+                temp_c = round(raw / 1000.0 if raw > 200.0 else raw, 1)
+            except Exception:
+                pass
+
+        storage_pct = 0.0
+        target = pathlib.Path(self._storage_path)
+        if not target.exists():
+            target = pathlib.Path(__file__).resolve().anchor or pathlib.Path(".")
+        try:
+            usage = shutil.disk_usage(str(target))
+            storage_pct = round((usage.used / usage.total * 100.0) if usage.total > 0 else 0.0, 1)
+        except Exception:
+            pass
+
+        alerts: List[str] = []
+        if cpu_pct >= self._cpu_warn_pct:
+            alerts.append(f"CPU_HIGH:{cpu_pct}%")
+        if ram_pct >= self._ram_warn_pct:
+            alerts.append(f"RAM_HIGH:{ram_pct}%")
+        if temp_c is not None and temp_c >= self._temp_warn_c:
+            alerts.append(f"TEMP_HIGH:{temp_c}C")
+        if storage_pct >= self._storage_warn_pct:
+            alerts.append(f"STORAGE_HIGH:{storage_pct}%")
+
+        return {
+            "cpu_pct": cpu_pct,
+            "ram_pct": ram_pct,
+            "temperature_c": temp_c,
+            "storage_pct": storage_pct,
+            "alerts": alerts,
+        }
 
 
 def main(args=None):

@@ -9,9 +9,12 @@ try:
     import rclpy
     from rclpy.node import Node
     from std_msgs.msg import String, Bool
+    from std_srvs.srv import SetBool, Trigger
     ROS2_AVAILABLE = True
 except ImportError:
     Node = object
+    SetBool = None  # type: ignore[assignment]
+    Trigger = None  # type: ignore[assignment]
     ROS2_AVAILABLE = False
 
 
@@ -41,6 +44,37 @@ class CommandBridgeNode(Node if ROS2_AVAILABLE else object):
 
         # SLAM Mode change
         self.slam_mode_pub = self.create_publisher(String, "/slam_mode_change", 10)
+
+        # ROS 2 Service Clients (authoritative MAVROS bridge, mission manager, failsafe)
+        self.service_clients: Dict[str, Any] = {}
+        if SetBool is not None and Trigger is not None:
+            self.service_clients = {
+                "/arm": self.create_client(SetBool, "/arm"),
+                "/takeoff": self.create_client(Trigger, "/takeoff"),
+                "/land": self.create_client(Trigger, "/land"),
+                "/rtl": self.create_client(Trigger, "/rtl"),
+                "/set_mode_guided": self.create_client(Trigger, "/set_mode_guided"),
+                "/set_mode_loiter": self.create_client(Trigger, "/set_mode_loiter"),
+                "/failsafe/abort": self.create_client(Trigger, "/failsafe/abort"),
+                "/failsafe/reset": self.create_client(Trigger, "/failsafe/reset"),
+                "/mission/start": self.create_client(Trigger, "/mission/start"),
+                "/mission/abort": self.create_client(Trigger, "/mission/abort"),
+            }
+
+    def _call_service_async(self, service_name: str, data: Optional[bool] = None) -> bool:
+        """Calls an authoritative ROS 2 service client if available and ready."""
+        client = getattr(self, "service_clients", {}).get(service_name)
+        if client is None or not client.service_is_ready():
+            return False
+        if data is not None and SetBool is not None:
+            req = SetBool.Request()
+            req.data = bool(data)
+        elif Trigger is not None:
+            req = Trigger.Request()
+        else:
+            return False
+        client.call_async(req)
+        return True
 
     def translate_command(self, action: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """
@@ -184,19 +218,28 @@ class CommandBridgeNode(Node if ROS2_AVAILABLE else object):
 
         try:
             if trans["action"] == "START_MISSION":
-                # 1. Publish arming request
+                # 1. Invoke authoritative mission / bridge services when available
+                self._call_service_async("/set_mode_guided")
+                self._call_service_async("/arm", data=True)
+                self._call_service_async("/mission/start")
+
+                # 2. Preserve legacy topic broadcasts for compatibility listeners
                 arm_msg = Bool()
                 arm_msg.data = True
                 self.arm_pub.publish(arm_msg)
 
-                # 2. Publish GUIDED flight mode
                 mode_msg = String()
                 mode_msg.data = "GUIDED"
                 self.mode_pub.publish(mode_msg)
                 print("[CommandBridge] Dispatched START_MISSION: Armed=True, Mode=GUIDED")
 
             elif trans["action"] == "ABORT_MISSION":
-                # 1. Publish abort to failsafe node
+                # 1. Invoke authoritative failsafe & flight services when available
+                self._call_service_async("/failsafe/abort")
+                self._call_service_async("/mission/abort")
+                self._call_service_async("/set_mode_loiter")
+
+                # 2. Preserve legacy topic broadcasts for compatibility listeners
                 abort_msg = Bool()
                 abort_msg.data = True
                 self.abort_pub.publish(abort_msg)
@@ -205,7 +248,6 @@ class CommandBridgeNode(Node if ROS2_AVAILABLE else object):
                 reason_msg.data = trans.get("reason", "Operator Emergency Abort")
                 self.abort_str_pub.publish(reason_msg)
 
-                # 2. Switch Pixhawk to LOITER / HOLD
                 mode_msg = String()
                 mode_msg.data = "LOITER"
                 self.mode_pub.publish(mode_msg)
@@ -216,6 +258,18 @@ class CommandBridgeNode(Node if ROS2_AVAILABLE else object):
                 mode_msg.data = trans.get("slam_mode", "REALTIME")
                 self.slam_mode_pub.publish(mode_msg)
                 print(f"[CommandBridge] Dispatched CHANGE_SLAM_MODE: {mode_msg.data}")
+
+            elif trans["action"] in ("LAND", "RTL", "ARM", "DISARM", "TAKEOFF", "FAILSAFE_RESET"):
+                service_map = {
+                    "LAND": ("/land", None),
+                    "RTL": ("/rtl", None),
+                    "ARM": ("/arm", True),
+                    "DISARM": ("/arm", False),
+                    "TAKEOFF": ("/takeoff", None),
+                    "FAILSAFE_RESET": ("/failsafe/reset", None),
+                }
+                srv_name, srv_data = service_map[trans["action"]]
+                self._call_service_async(srv_name, data=srv_data)
 
         except Exception as e:
             print(f"[CommandBridge] Warning: Error publishing command {trans['action']}: {e}")

@@ -1,0 +1,45 @@
+# ==============================================================================
+# NIDAR AirMouse — Holybro Pixhawk 6C (ArduCopter 4.5.x) Parameter Candidate
+# STATUS: REVIEW-REQUIRED CANDIDATE — NOT A FLIGHT-READY CONFIGURATION
+# ==============================================================================
+# Hardware Baseline:
+#   - Flight Controller: Holybro Pixhawk 6C
+#   - Companion Computer: Raspberry Pi 5 (8GB)
+#   - Power Module: PM02 (6S 10000mAh LiPo)
+#   - Telemetry Radio: 433 MHz 100mW SiK (TELEM1)
+#   - ESC: T-Motor F55A Pro III 4-in-1
+#
+# DO NOT disable ARMING_CHECK. Values requiring physical calibration (compass,
+# accelerometer, PM02 voltage/current multipliers, ESC/motor output) must be
+# calibrated on the physical vehicle with propellers REMOVED.
+# ==============================================================================
+
+# --- Safety & Pre-Arm (Verified Baseline) ---
+ARMING_CHECK,1
+FS_THR_ENABLE,1
+FS_GCS_ENABLE,1
+
+# --- Serial Communication (TELEM1: 433 MHz SiK, TELEM2: Pi 5 MAVROS) ---
+SERIAL1_PROTOCOL,2
+SERIAL1_BAUD,57
+SERIAL2_PROTOCOL,2
+SERIAL2_BAUD,921
+
+# --- PM02 6S 10000mAh LiPo Battery Monitoring (Voltage/Current multipliers require physical calibration) ---
+BATT_MONITOR,4
+BATT_CAPACITY,10000
+BATT_ARM_VOLT,21.0
+BATT_LOW_VOLT,20.4
+BATT_CRT_VOLT,19.8
+BATT_FS_LOW_ACT,2
+BATT_FS_CRT_ACT,1
+# CALIBRATION REQUIRED ON HARDWARE: BATT_VOLT_MULT, BATT_AMP_PERVLT
+
+# --- GPS-Denied EKF3 Localization (External Vision / SLAM) ---
+EK2_ENABLE,0
+EK3_ENABLE,1
+EK3_SRC1_POSXY,6
+EK3_SRC1_VELXY,6
+EK3_SRC1_POSZ,1
+EK3_SRC1_YAW,6
+VISO_TYPE,1

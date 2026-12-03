@@ -55,6 +55,9 @@ class ROS2BridgeNode(Node if ROS2_AVAILABLE else object):
         self.loop = loop
         self.grid_mgr = grid_mgr
 
+        import os as _os
+        _profile = _os.environ.get("NIDAR_PROFILE", "SIMULATION").upper()
+
         # Cached state
         self.latest_x = 0.0
         self.latest_y = 0.0
@@ -62,11 +65,12 @@ class ROS2BridgeNode(Node if ROS2_AVAILABLE else object):
         self.latest_heading = 0.0
         self.latest_velocity = 0.0
         self.latest_battery_pct = 100.0
-        self.latest_battery_v = 16.8
-        self.latest_armed = True
-        self.latest_flight_mode = "GUIDED"
+        self.latest_battery_v = 22.2
+        self.latest_armed = False
+        self.latest_flight_mode = "UNKNOWN" if _profile == "HARDWARE" else "GUIDED"
         self.planned_path: List[List[float]] = []
         self.mission_start_time = time.time()
+        self._last_coverage_pct = 0.0
 
         if ROS2_AVAILABLE:
             self._setup_subscribers()
@@ -259,11 +263,14 @@ class ROS2BridgeNode(Node if ROS2_AVAILABLE else object):
 
     def convert_battery(self, msg) -> Dict[str, Any]:
         """Extracts battery voltage and percentage."""
-        v = float(getattr(msg, "voltage", 16.8))
-        pct = float(getattr(msg, "percentage", 1.0))
-        # Handle 0.0-1.0 scale vs 0-100 scale
-        if pct <= 1.0 and pct > 0.0:
-            pct *= 100.0
+        v = float(getattr(msg, "voltage", 22.2))
+        raw_pct = float(getattr(msg, "percentage", 1.0))
+        if raw_pct < 0.0:
+            pct = self.latest_battery_pct
+        elif 0.0 < raw_pct <= 1.0:
+            pct = raw_pct * 100.0
+        else:
+            pct = max(0.0, min(100.0, raw_pct))
 
         self.latest_battery_v = v
         self.latest_battery_pct = pct
@@ -295,7 +302,9 @@ class ROS2BridgeNode(Node if ROS2_AVAILABLE else object):
         mins, secs = int(elapsed // 60), int(elapsed % 60)
         time_str = f"{mins:02d}:{secs:02d}"
 
-        cov = float(status.get("coverage_pct", 0.0)) / 100.0
+        if "coverage_pct" in status:
+            self._last_coverage_pct = float(status.get("coverage_pct", 0.0))
+        cov = (1.0 if gcs_state == "MISSION_COMPLETE" else self._last_coverage_pct / 100.0)
         survivor_count = int(status.get("survivors_found", 0))
 
         return {
@@ -362,13 +371,17 @@ class ROS2BridgeNode(Node if ROS2_AVAILABLE else object):
             status = json.loads(data_str)
         except Exception:
             status = {}
+        triggered = bool(status.get("triggered", status.get("active", False)))
+        state_val = status.get("state", "SAFE")
+        if triggered and state_val == "NORMAL":
+            state_val = "TRIGGERED"
         return {
             "type": "failsafe_status",
             "timestamp": time.time(),
-            "state": status.get("state", "SAFE"),
+            "state": state_val,
             "reason": status.get("reason", "NONE"),
-            "action": status.get("action", "NONE"),
-            "active": status.get("active", False),
+            "action": status.get("action", "RTL" if triggered else "NONE"),
+            "active": triggered,
             "details": status
         }
 

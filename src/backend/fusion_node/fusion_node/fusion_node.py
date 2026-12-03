@@ -98,10 +98,23 @@ class FusionNode(Node):
         self.declare_parameter('ema_alpha', 0.3)
         self.declare_parameter('detection_window_ms', 200.0)
         self.declare_parameter('visibility_update_interval', 10)
+        self.declare_parameter('allow_thermal_only_confirmation', False)
+        self.declare_parameter('default_thermal_uncertainty', 0.45)
+        self.declare_parameter('thermal_sensor_model', 'MLX90640')
 
         # Read initial parameter values
         self.confidence_threshold = self.get_parameter('confidence_threshold').value
         self.detection_window_ms = self.get_parameter('detection_window_ms').value
+        self.allow_thermal_only_confirmation = bool(
+            self.get_parameter('allow_thermal_only_confirmation').value
+        )
+        self.default_thermal_uncertainty = float(
+            self.get_parameter('default_thermal_uncertainty').value
+        )
+        self.thermal_sensor_model = str(
+            self.get_parameter('thermal_sensor_model').value
+        )
+        self._thermal_candidate_meta = {}
 
         # Register dynamic parameter callback
         self.add_on_set_parameters_callback(self._parameters_callback)
@@ -178,11 +191,17 @@ class FusionNode(Node):
             reliable_qos
         )
 
-        # Thermal detections from thermal_node (~8Hz)
+        # Thermal detections from mlx90640_thermal_node / detection_node (~8Hz)
         self.sub_thermal = self.create_subscription(
             SurvivorArray,
             '/thermal_detections',
             self._thermal_callback,
+            reliable_qos
+        )
+        self.sub_thermal_candidates = self.create_subscription(
+            String,
+            '/thermal/candidates',
+            self._thermal_candidates_callback,
             reliable_qos
         )
 
@@ -298,17 +317,48 @@ class FusionNode(Node):
                 )
                 continue
 
+            meta = self._thermal_candidate_meta.get(int(det.survivor_id), {})
+            uncertainty = float(getattr(det, "uncertainty", meta.get("uncertainty", self.default_thermal_uncertainty)))
+            sensor_verified = bool(meta.get("sensor_verified", False))
+            candidate_only = not self.allow_thermal_only_confirmation
+
             detection = Detection(
                 x=world_x,
                 y=world_y,
                 confidence=det.confidence,
                 source="thermal",
                 bbox=(det.bbox[0], det.bbox[1], det.bbox[2], det.bbox[3]),
-                track_id=det.survivor_id
+                track_id=det.survivor_id,
+                uncertainty=uncertainty,
+                candidate_only=candidate_only,
+                sensor_model=str(meta.get("sensor_model", self.thermal_sensor_model)),
+                sensor_verified=sensor_verified,
             )
             self._thermal_buffer.append((now, detection))
 
         self._prune_buffer(self._thermal_buffer, now)
+
+    def _thermal_candidates_callback(self, msg: String):
+        """Caches per-candidate uncertainty & sensor metadata emitted by MLX90640."""
+        try:
+            payload = json.loads(msg.data or "{}")
+            sensor_model = str(payload.get("sensor_model", self.thermal_sensor_model))
+            sensor_verified = bool(payload.get("sensor_verified", False))
+            now = self.get_clock().now().nanoseconds / 1e9
+            for cand in payload.get("candidates", []):
+                cid = int(cand.get("candidate_id", -1))
+                if cid >= 0:
+                    self._thermal_candidate_meta[cid] = {
+                        "uncertainty": float(cand.get("uncertainty", self.default_thermal_uncertainty)),
+                        "peak_temp_c": cand.get("peak_temp_c"),
+                        "in_human_temp_band": bool(cand.get("in_human_temp_band", True)),
+                        "confirmed_human": False,
+                        "sensor_model": sensor_model,
+                        "sensor_verified": sensor_verified,
+                        "timestamp": now,
+                    }
+        except Exception as e:
+            self.get_logger().debug(f"Thermal candidate metadata parse error: {e}")
 
     def _pose_callback(self, msg: PoseStamped):
         """Cache the latest drone pose for spatial projection."""
@@ -404,7 +454,8 @@ class FusionNode(Node):
                 source="fused",
                 visibility=visibility,
                 world_x=rgb_det.x,
-                world_y=rgb_det.y
+                world_y=rgb_det.y,
+                thermal_uncertainty=thermal_det.uncertainty,
             )
             # Use RGB position (more precise with depth camera)
             candidates.append((
@@ -427,7 +478,7 @@ class FusionNode(Node):
                 det.track_id, det.bbox
             ))
 
-        # Process unmatched thermal detections
+        # Process unmatched thermal detections (remain unconfirmed candidates unless allowed)
         for det in match_result.unmatched_thermal:
             fused_conf = self.confidence_fuser.fuse(
                 rgb_confidence=None,
@@ -435,8 +486,13 @@ class FusionNode(Node):
                 source="thermal",
                 visibility=visibility,
                 world_x=det.x,
-                world_y=det.y
+                world_y=det.y,
+                thermal_uncertainty=det.uncertainty,
+                thermal_candidate_only=det.candidate_only,
             )
+            if det.candidate_only and not self.allow_thermal_only_confirmation:
+                # Never classify a bare thermal heat blob as a confirmed human without corroboration
+                continue
             candidates.append((
                 det.x, det.y, fused_conf, "thermal",
                 det.track_id, det.bbox
@@ -536,7 +592,11 @@ class FusionNode(Node):
             "confirmed_survivors": self.deduplicator.confirmed_count,
             "max_survivors": self.deduplicator.max_survivors,
             "confidence_threshold": self.confidence_threshold,
-            "pose_available": self._pose_received
+            "pose_available": self._pose_received,
+            "thermal_sensor_model": self.thermal_sensor_model,
+            "thermal_sensor_verified": False,
+            "allow_thermal_only_confirmation": self.allow_thermal_only_confirmation,
+            "default_thermal_uncertainty": self.default_thermal_uncertainty,
         }
 
         msg = String()
@@ -651,6 +711,14 @@ class FusionNode(Node):
             elif name == 'visibility_update_interval':
                 self.visibility_estimator.update_interval = int(value)
                 self.get_logger().info(f"Updated visibility_update_interval to {value}")
+
+            elif name == 'allow_thermal_only_confirmation':
+                self.allow_thermal_only_confirmation = bool(value)
+                self.get_logger().info(f"Updated allow_thermal_only_confirmation to {value}")
+
+            elif name == 'default_thermal_uncertainty':
+                self.default_thermal_uncertainty = float(value)
+                self.get_logger().info(f"Updated default_thermal_uncertainty to {value}")
 
         return SetParametersResult(successful=True)
 

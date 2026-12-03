@@ -128,16 +128,34 @@ document.addEventListener("DOMContentLoaded", () => {
   wsClient.on("radio_status", (rf) => {
     radioView.updateRadio(rf);
     controls.setConnectionState(rf.connected);
+  });
 
-    if (radioBadge) {
-      if (rf.connected) {
-        radioBadge.textContent = `GOOD (${rf.rssi_dbm ? rf.rssi_dbm.toFixed(1) : "-64.6"} dBm)`;
-        radioBadge.style.color = "#2ecc71";
-      } else {
-        radioBadge.textContent = "NO SIGNAL";
-        radioBadge.style.color = "#e74c3c";
-      }
-    }
+  // Hardware & System Health (RPi5, Hailo-8L, MLX90640, Pixhawk 6C, Optional Sensors)
+  wsClient.on("system_health", (health) => {
+    telemetryView.updateSystemHealth(health);
+    controls.setHardwareStatus(health.profile, health.hardware_available);
+  });
+
+  // Companion RPi 5 / Host CPU, RAM, Temp, Storage Metrics
+  wsClient.on("resource_status", (res) => {
+    telemetryView.updateResourceStatus(res);
+  });
+
+  // Prioritized Safety Alerts & RF Command ACKs
+  wsClient.on("safety_alert", (alert) => {
+    eventLog.appendEvent({
+      level: alert.level || "CRITICAL",
+      category: alert.category || "SAFETY",
+      message: alert.message || "Critical safety alert",
+    });
+  });
+
+  wsClient.on("command_ack", (ack) => {
+    eventLog.appendEvent({
+      level: ack.accepted ? "SUCCESS" : "ERROR",
+      category: "COMM",
+      message: `RF ${ack.cmd_id} (${ack.action}): ${ack.status}${ack.rtt_ms !== undefined && ack.rtt_ms !== null ? ` (${ack.rtt_ms}ms)` : ""}`,
+    });
   });
 
   // Mission State & Elapsed Clock (1 Hz)

@@ -115,9 +115,10 @@
         <!-- Port Selector Dropdown -->
         <div class="mp-select-wrapper">
           <select id="mp-port-select" class="mp-dropdown">
-            <option value="COM6">COM6</option>
-            <option value="COM3">COM3</option>
             <option value="ws://127.0.0.1:8081/ws" selected>TCP:127.0.0.1 (WS)</option>
+            <option value="COM3">COM3 (SiK 433MHz)</option>
+            <option value="/dev/ttyUSB0">/dev/ttyUSB0 (SiK 433MHz)</option>
+            <option value="/dev/ttyACM0">/dev/ttyACM0 (Pixhawk 6C)</option>
             <option value="udp:127.0.0.1:14550">UDP: 14550</option>
           </select>
         </div>
@@ -125,11 +126,15 @@
         <!-- Baud Rate Selector Dropdown -->
         <div class="mp-select-wrapper">
           <select id="mp-baud-select" class="mp-dropdown">
+            <option value="57600" selected>57600 (SiK)</option>
             <option value="115200">115200</option>
-            <option value="57600">57600</option>
-            <option value="9600" selected>9600</option>
+            <option value="921600">921600 (FCU)</option>
+            <option value="9600">9600</option>
           </select>
         </div>
+
+        <!-- Operating Mode Indicator (SIMULATION vs HARDWARE) -->
+        <span id="profile-mode-badge" class="mp-mode-pill mode-sim" title="Active Operating Profile">SIMULATION</span>
 
         <!-- Connect / Disconnect Button with Plug Icon -->
         <button id="btn-toggle-connect" class="mp-connect-btn disconnected" title="Connect / Disconnect MAVLink Telemetry">
@@ -204,7 +209,7 @@
 
                 <div class="mp-quick-footer-bar">
                   <span>MODE: <b id="flight-mode-badge" style="color:#2ecc71;">DISARMED</b></span>
-                  <span>BAT: <b id="battery-text" style="color:#f1c40f;">100% (16.6V)</b></span>
+                  <span>PM02: <b id="battery-text" style="color:#f1c40f;">--% (--.-V)</b></span>
                   <span>GRID: <b id="val-grid" style="color:#3498db;">A1</b></span>
                   <span>POSE: <b id="val-pose" style="color:#9b59b6;">(0.00, 0.00)</b></span>
                 </div>
@@ -253,28 +258,38 @@
                     </div>
                   </div>
                   <div class="mp-gauge-card">
-                    <div class="mp-gauge-title">BATTERY VOLTAGE</div>
+                    <div class="mp-gauge-title">PM02 6S BATTERY VOLTAGE</div>
                     <div class="battery-dial-wrapper">
                       <div class="battery-bar-container">
-                        <div id="battery-bar-fill" style="width: 95%;"></div>
+                        <div id="battery-bar-fill" style="width: 0%;"></div>
                       </div>
-                      <div id="battery-dial-readout" class="dial-center-val">16.6V</div>
+                      <div id="battery-dial-readout" class="dial-center-val">--.-V</div>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <!-- 5. PREFLIGHT TAB -->
+              <!-- 5. PREFLIGHT & HARDWARE HEALTH TAB -->
               <div id="tab-preflight" class="mp-tab-pane">
-                <div id="preflight-overall-status" class="preflight-banner">⚠️ PRE-FLIGHT VERIFICATION IN PROGRESS</div>
+                <div id="preflight-overall-status" class="preflight-banner">⚠️ AWAITING TELEMETRY / HARDWARE VERIFICATION</div>
                 <div class="mp-preflight-list">
-                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox" checked> <span>IMU &amp; Gyro (ICM-42688)</span><span id="health-imu" class="tag-ok">CALIBRATED</span></label>
-                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox" checked> <span>Optical Flow Sensor</span><span id="health-flow" class="tag-ok">PASSED (50Hz)</span></label>
-                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox" checked> <span>Rangefinder (ToF Alt)</span><span id="health-range" class="tag-ok">PASSED (20Hz)</span></label>
-                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox" checked> <span>2D LiDAR (RPLIDAR A2M8)</span><span id="health-lidar" class="tag-ok">HEALTHY</span></label>
-                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox" checked> <span>OAK-D RGB &amp; FLIR Thermal</span><span id="health-rgb" class="tag-ok">ONLINE</span></label>
-                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox" checked> <span>Battery Voltage &gt; 14.8V</span><span class="tag-ok">16.6V OK</span></label>
-                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox" checked> <span>Geofence &amp; RTL Failsafe</span><span class="tag-ok">CONFIGURED</span></label>
+                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox" id="chk-hw-rpi5"> <span>Raspberry Pi 5 (8GB) Health</span><span id="health-rpi5" class="tag-pending">CHECKING...</span></label>
+                  <div class="preflight-item hw-resource-strip">
+                    <span>CPU: <b id="hw-cpu-pct">--%</b></span>
+                    <span>RAM: <b id="hw-ram-pct">--% (-- MB)</b></span>
+                    <span>Temp: <b id="hw-cpu-temp">--°C</b></span>
+                  </div>
+                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>AI HAT+ (Hailo-8L 13 TOPS)</span><span id="health-hailo" class="tag-unverified">UNVERIFIED</span></label>
+                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>MLX90640 Thermal (32×24 I2C)</span><span id="health-mlx90640" class="tag-pending">CHECKING...</span></label>
+                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>Pixhawk 6C FCU Link</span><span id="health-pixhawk" class="tag-pending">DISCONNECTED</span></label>
+                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>PM02 Power (6S 10000mAh LiPo)</span><span id="health-battery" class="tag-pending">--.-V</span></label>
+                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>433 MHz SiK RF (100mW)</span><span id="health-sik-rf" class="tag-pending">DISCONNECTED</span></label>
+                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>IMU &amp; Gyro (Pixhawk 6C)</span><span id="health-imu" class="tag-pending">DISCONNECTED</span></label>
+                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>Optical Flow (Optional)</span><span id="health-flow" class="tag-unverified">UNVERIFIED</span></label>
+                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>Downward Rangefinder (Optional)</span><span id="health-range" class="tag-unverified">UNVERIFIED</span></label>
+                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>2D LiDAR (Optional)</span><span id="health-lidar" class="tag-unverified">UNVERIFIED</span></label>
+                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>RGB Camera (Optional)</span><span id="health-rgb" class="tag-unverified">UNVERIFIED</span></label>
+                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>Stereo Camera (Optional)</span><span id="health-stereo" class="tag-unverified">UNVERIFIED</span></label>
                   <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>Arena Corridor Cleared</span><span class="tag-pending">PENDING</span></label>
                 </div>
               </div>
@@ -284,14 +299,14 @@
                 <div class="mp-payload-container">
                   <div class="mp-cam-dual-box">
                     <div class="mp-cam-box">
-                      <div class="mp-cam-title">OAK-D RGB (YOLOv8)</div>
+                      <div class="mp-cam-title">RGB CAMERA (AI YOLOv8)</div>
                       <img id="img-rgb-stream" class="mp-stream-img" alt="RGB Stream" src="" />
-                      <span id="rgb-status-badge" class="cam-badge">ACTIVE</span>
+                      <span id="rgb-status-badge" class="cam-badge">NO SIGNAL</span>
                     </div>
                     <div class="mp-cam-box">
-                      <div class="mp-cam-title">FLIR THERMAL</div>
-                      <img id="img-thermal-stream" class="mp-stream-img" alt="Thermal Stream" src="" />
-                      <span id="thermal-status-badge" class="cam-badge">ACTIVE</span>
+                      <div class="mp-cam-title">MLX90640 THERMAL (32×24)</div>
+                      <img id="img-thermal-stream" class="mp-stream-img" alt="Thermal Heatmap" src="" />
+                      <span id="thermal-status-badge" class="cam-badge">NO SIGNAL</span>
                     </div>
                   </div>
 
@@ -382,8 +397,9 @@
                   <input type="checkbox" id="chk-follow-drone" checked> Auto Pan
                 </label>
                 <span class="mp-footer-sep">|</span>
+                <span class="mp-footer-tag">RPi5: <b id="footer-resource-badge" style="color:#38bdf8;">--% / --%</b></span>
                 <span class="mp-footer-tag">STATUS: <b id="mission-badge" style="color:#2ecc71;">READY</b></span>
-                <span class="mp-footer-tag">RF LINK: <b id="radio-badge" style="color:#2ecc71;">GOOD (-64.6 dBm)</b></span>
+                <span class="mp-footer-tag">RF LINK: <b id="radio-badge" style="color:#e74c3c;">NO SIGNAL</b></span>
               </div>
             </footer>
 
@@ -816,7 +832,7 @@
                 <h3>⚡ Electronic Speed Controller (ESC) Calibration</h3>
                 <span id="esc-status-badge" class="calib-chip" style="color:#f39c12; border-color:#f39c12;">STANDBY</span>
               </div>
-              <p class="calib-desc">Calibrates minimum (1000 µs) and maximum (2000 µs) throttle endpoints for all 4 brushless motor ESCs on the Pixhawk 6C flight controller.</p>
+              <p class="calib-desc">Calibrates minimum (1000 µs) and maximum (2000 µs) throttle endpoints for the T-Motor F55A Pro III 4-in-1 ESC via the Holybro Pixhawk 6C flight controller.</p>
 
               <!-- CRITICAL SAFETY WARNING BOX -->
               <div class="esc-safety-box" style="background:#200707; border:2px solid #ef4444; border-radius:4px; padding:14px; margin-bottom:16px;">
@@ -901,8 +917,8 @@
               </div>
               <div class="failsafe-grid">
                 <div class="failsafe-item">
-                  <h4>🔋 Low Battery Failsafe</h4>
-                  <p>Triggers Return-To-Launch when 4S LiPo drops below 14.8V or 15% reserve.</p>
+                  <h4>🔋 Low Battery Failsafe (PM02 6S)</h4>
+                  <p>Triggers Return-To-Launch when 6S 10000mAh LiPo drops below 20.4V (3.4V/cell) or 15% reserve.</p>
                   <label class="plan-check"><input type="checkbox" checked> Enable Battery RTL</label>
                 </div>
                 <div class="failsafe-item">
@@ -1010,7 +1026,7 @@
       <div class="simulation-view-container">
         <div class="sim-card">
           <h2>🎮 TEAM HANTRAMANAV Indoor SITL Simulation</h2>
-          <p>Physics dynamic simulator with 2D SLAM raycasting, ArduPilot SITL, and synthetic RGB + FLIR vision streams.</p>
+          <p>Physics dynamic simulator with 2D SLAM raycasting, ArduPilot SITL kinematics, 433 MHz virtual SiK serial bridge, and synthetic RGB + MLX90640 (32×24) heatmap streams.</p>
           <div class="sim-btn-row">
             <button id="btn-sim-start" class="mp-btn mp-btn-green">Launch SITL Copter</button>
             <button id="btn-sim-reset" class="mp-btn mp-btn-orange">Reset Arena (20m x 20m)</button>
@@ -1039,12 +1055,13 @@
             </ul>
           </div>
           <div class="help-card">
-            <h4>Telemetry Channels</h4>
+            <h4>Telemetry &amp; Hardware Baseline</h4>
             <ul>
-              <li><b>MAVLink Port</b>: UDP 14550 / TCP 5760</li>
-              <li><b>WebSocket Port</b>: 8081 (/ws)</li>
-              <li><b>LiDAR Rate</b>: 10 Hz (RPLIDAR A2M8)</li>
-              <li><b>Vision Feeds</b>: OAK-D RGB (30 FPS) & FLIR (8 FPS)</li>
+              <li><b>Onboard Compute</b>: Raspberry Pi 5 (8GB) + AI HAT+ (Hailo-8L 13 TOPS)</li>
+              <li><b>FCU &amp; Power</b>: Pixhawk 6C + PM02 (6S 10000mAh LiPo) + T-Motor F55A Pro III ESC</li>
+              <li><b>RF Link</b>: 433 MHz 100mW SiK Radio (57600 baud, telemetry/commands/ACK only)</li>
+              <li><b>Thermal Sensor</b>: MLX90640 (32×24 I2C 0x33, 8 Hz heat candidate detection)</li>
+              <li><b>Optional Sensors</b>: LiDAR, RGB, Stereo, Optical Flow, Rangefinder (UNCONFIRMED)</li>
             </ul>
           </div>
         </div>

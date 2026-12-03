@@ -12,6 +12,7 @@ from backend.schemas import MessageType
 
 
 class MessagePriority(IntEnum):
+    SAFETY = -1  # Critical safety alerts, connection loss, emergency aborts
     HIGH = 0     # Survivor detections, Emergency Abort, State changes, Safety alerts
     NORMAL = 1   # Telemetry updates, 2D SLAM Map updates, Radio link status
     LOW = 2      # Camera video frames, Debug logs
@@ -20,10 +21,18 @@ class MessagePriority(IntEnum):
 class PriorityMessageQueue:
     """
     Asynchronous bounded priority queue manager.
-    Implements drop-oldest policies for video and throttled channels to eliminate WebSocket BufferErrors.
+    Implements strict safety prioritization plus drop-oldest policies on
+    normal/video channels to eliminate WebSocket BufferErrors.
     """
 
-    def __init__(self, high_limit: int = 100, normal_limit: int = 50, video_limit: int = 2):
+    def __init__(
+        self,
+        safety_limit: int = 50,
+        high_limit: int = 100,
+        normal_limit: int = 50,
+        video_limit: int = 2,
+    ):
+        self.safety_queue: asyncio.Queue = asyncio.Queue(maxsize=safety_limit)
         self.high_queue: asyncio.Queue = asyncio.Queue(maxsize=high_limit)
         self.normal_queue: asyncio.Queue = asyncio.Queue(maxsize=normal_limit)
         self.video_rgb_queue: asyncio.Queue = asyncio.Queue(maxsize=video_limit)
@@ -42,6 +51,8 @@ class PriorityMessageQueue:
 
         # Metrics
         self.dropped_frames_count = 0
+        self.dropped_normal_count = 0
+        self.safety_alerts_count = 0
         self.messages_sent_count = 0
 
     def register_client(self, ws: aiohttp.web.WebSocketResponse):
@@ -54,8 +65,25 @@ class PriorityMessageQueue:
     def client_count(self) -> int:
         return len(self._clients)
 
+    async def put_safety_alert(self, message: Dict[str, Any]):
+        """Pushes a critical safety alert ahead of all other queues."""
+        self.safety_alerts_count += 1
+        try:
+            if self.safety_queue.full():
+                _ = self.safety_queue.get_nowait()
+            self.safety_queue.put_nowait(message)
+        except Exception as e:
+            print(f"[PriorityQueue] Safety queue error: {e}")
+
     async def put_high(self, message: Dict[str, Any]):
-        """Pushes a high-priority message (never dropped)."""
+        """Pushes a high-priority message (Survivors, ACKs, State changes)."""
+        if (
+            message.get("type") == MessageType.SAFETY_ALERT.value
+            or str(message.get("level", "")).upper() == "CRITICAL"
+            or str(message.get("category", "")).upper() == "SAFETY"
+        ):
+            await self.put_safety_alert(message)
+            return
         try:
             if self.high_queue.full():
                 # Discard oldest high priority if absolute emergency
@@ -81,6 +109,7 @@ class PriorityMessageQueue:
         try:
             if self.normal_queue.full():
                 _ = self.normal_queue.get_nowait()
+                self.dropped_normal_count += 1
             self.normal_queue.put_nowait(message)
         except Exception:
             pass
@@ -117,7 +146,13 @@ class PriorityMessageQueue:
 
                 dispatched = False
 
-                # 1. Process all pending HIGH priority messages first
+                # 0. Drain all critical SAFETY alerts first
+                while not self.safety_queue.empty():
+                    msg = self.safety_queue.get_nowait()
+                    await self._broadcast_json(msg)
+                    dispatched = True
+
+                # 1. Process all pending HIGH priority messages next
                 while not self.high_queue.empty():
                     msg = self.high_queue.get_nowait()
                     await self._broadcast_json(msg)

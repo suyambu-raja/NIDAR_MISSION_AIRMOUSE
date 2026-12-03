@@ -45,7 +45,8 @@ class ConfidenceFuser:
         unmatched_primary_factor: float = 0.8,
         unmatched_secondary_factor: float = 0.4,
         ema_alpha: float = 0.3,
-        position_quantize: float = 0.3
+        position_quantize: float = 0.3,
+        unmatched_candidate_cap: float = 0.55,
     ):
         """
         Args:
@@ -77,6 +78,7 @@ class ConfidenceFuser:
 
         # Position quantization for EMA history lookup
         self.position_quantize = position_quantize
+        self.unmatched_candidate_cap = float(unmatched_candidate_cap)
 
         # EMA history: maps quantized (x, y) → previous smoothed confidence
         # This allows EMA to track confidence evolution per spatial location
@@ -103,64 +105,62 @@ class ConfidenceFuser:
         self,
         rgb_confidence: float,
         thermal_confidence: float,
-        visibility: VisibilityState
+        visibility: VisibilityState,
+        thermal_uncertainty: float = 0.0,
     ) -> float:
         """
         Fuse confidence from a matched RGB + thermal detection pair.
-
-        Formula:
-            NORMAL:   fused = (RGB × 0.7) + (thermal × 0.3)
-            DEGRADED: fused = (RGB × 0.3) + (thermal × 0.7)
-
-        Args:
-            rgb_confidence: RGB detection confidence (0.0–1.0)
-            thermal_confidence: Thermal detection confidence (0.0–1.0)
-            visibility: Current visibility state
-
-        Returns:
-            Fused confidence score (0.0–1.0)
+        Uses reliability-weighted renormalization when thermal uncertainty > 0
+        so uncertain thermal blobs shift trust toward corroborated RGB evidence
+        while remaining strictly monotonic in uncertainty.
         """
         if visibility == VisibilityState.NORMAL:
-            return (rgb_confidence * self.rgb_weight_normal +
-                    thermal_confidence * self.thermal_weight_normal)
+            w_rgb = self.rgb_weight_normal
+            w_therm = self.thermal_weight_normal
         else:
-            return (rgb_confidence * self.rgb_weight_degraded +
-                    thermal_confidence * self.thermal_weight_degraded)
+            w_rgb = self.rgb_weight_degraded
+            w_therm = self.thermal_weight_degraded
+
+        u = max(0.0, min(1.0, float(thermal_uncertainty)))
+        if u <= 0.0:
+            return (rgb_confidence * w_rgb) + (thermal_confidence * w_therm)
+
+        eff_w_therm = w_therm * max(0.05, 1.0 - u)
+        w_sum = max(1e-6, w_rgb + eff_w_therm)
+        weighted = ((rgb_confidence * w_rgb) + (thermal_confidence * eff_w_therm)) / w_sum
+        # Mild conservative attenuation reflecting unverified thermal modality
+        return weighted * (1.0 - 0.15 * u)
 
     def fuse_unmatched(
         self,
         confidence: float,
         source: str,
-        visibility: VisibilityState
+        visibility: VisibilityState,
+        uncertainty: float = 0.0,
+        candidate_only: bool = False,
     ) -> float:
         """
         Calculate fused confidence for an unmatched single-sensor detection.
-
-        Unmatched primary sensor (RGB in NORMAL, thermal in DEGRADED):
-            fused = confidence × 0.8
-        Unmatched secondary sensor (thermal in NORMAL, RGB in DEGRADED):
-            fused = confidence × 0.4
-
-        Args:
-            confidence: Raw detection confidence (0.0–1.0)
-            source: Detection source — "rgb" or "thermal"
-            visibility: Current visibility state
-
-        Returns:
-            Fused confidence score (0.0–1.0)
+        When `candidate_only=True` (e.g., MLX90640 heat-signature candidate
+        without RGB corroboration), score is attenuated by uncertainty and
+        capped strictly below human confirmation threshold.
         """
-        # Determine if this source is primary or secondary for current visibility
+        u = max(0.0, min(1.0, float(uncertainty)))
+        effective_conf = confidence * (1.0 - u)
+
         is_primary = (
             (source == "rgb" and visibility == VisibilityState.NORMAL) or
             (source == "thermal" and visibility == VisibilityState.DEGRADED)
         )
 
         if is_primary:
-            # Primary sensor — moderate penalty (still fairly reliable alone)
-            return confidence * self.unmatched_primary_factor
+            score = effective_conf * self.unmatched_primary_factor
         else:
-            # Secondary sensor — heavy penalty (low trust without corroboration)
-            return confidence * self.unmatched_secondary_factor
+            score = effective_conf * self.unmatched_secondary_factor
+
+        if candidate_only:
+            return min(score, self.unmatched_candidate_cap)
+        return score
 
     def apply_ema(
         self,
@@ -208,37 +208,35 @@ class ConfidenceFuser:
         source: str,
         visibility: VisibilityState,
         world_x: float,
-        world_y: float
+        world_y: float,
+        thermal_uncertainty: float = 0.0,
+        thermal_candidate_only: bool = False,
     ) -> float:
         """
         Complete fusion pipeline: weighted fusion → EMA smoothing.
 
         This is the main entry point. Handles matched pairs and
         unmatched single-sensor detections.
-
-        Args:
-            rgb_confidence: RGB confidence (None if unmatched thermal)
-            thermal_confidence: Thermal confidence (None if unmatched RGB)
-            source: "fused" for matched pair, "rgb" or "thermal" for unmatched
-            visibility: Current visibility state
-            world_x: World X position (for EMA history)
-            world_y: World Y position (for EMA history)
-
-        Returns:
-            Final EMA-smoothed fused confidence score
         """
         # Step 1: Weighted evidence fusion
         if source == "fused" and rgb_confidence is not None and thermal_confidence is not None:
-            # Matched pair — use weighted combination
-            raw = self.fuse_matched(rgb_confidence, thermal_confidence, visibility)
+            raw = self.fuse_matched(
+                rgb_confidence,
+                thermal_confidence,
+                visibility,
+                thermal_uncertainty=thermal_uncertainty,
+            )
         elif rgb_confidence is not None:
-            # Unmatched RGB detection
             raw = self.fuse_unmatched(rgb_confidence, "rgb", visibility)
         elif thermal_confidence is not None:
-            # Unmatched thermal detection
-            raw = self.fuse_unmatched(thermal_confidence, "thermal", visibility)
+            raw = self.fuse_unmatched(
+                thermal_confidence,
+                "thermal",
+                visibility,
+                uncertainty=thermal_uncertainty,
+                candidate_only=thermal_candidate_only,
+            )
         else:
-            # No confidence data — should not happen, but handle gracefully
             raw = 0.0
 
         # Step 2: EMA smoothing across frames

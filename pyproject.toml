@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "airmouse-autonomy"
+version = "1.0.0"
+description = "NIDAR AirMouse Raspberry Pi 5 (8GB + Hailo-8L) Autonomy & GCS Deployment Package"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24.0,<2.0.0",
+    "opencv-python-headless>=4.8.0",
+    "PyYAML>=6.0.1",
+    "aiohttp>=3.9.0",
+    "pyserial>=3.5",
+    "pymavlink>=2.4.41",
+    "psutil>=5.9.0",
+]
+
+[project.optional-dependencies]
+pi5 = [
+    "smbus2>=0.4.3",
+]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+]

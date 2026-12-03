@@ -14,13 +14,20 @@ from backend.schemas import RadioStatusPayload
 class RadioInterface(abc.ABC):
     """Abstract base class for all RF / Radio ground link modems."""
 
-    def __init__(self, radio_type: str = "GENERIC_RF"):
+    def __init__(self, radio_type: str = "GENERIC_RF", is_virtual: bool = False):
         self.radio_type = radio_type
+        self.is_virtual = bool(is_virtual)
+        self.transport_mode = "VIRTUAL_SERIAL" if self.is_virtual else "PHYSICAL_SERIAL"
         self.is_connected = False
+        self.link_state = "DISCONNECTED"
         self.rssi_dbm: float = -120.0
         self.packet_loss_pct: float = 100.0
         self.latency_ms: float = 0.0
         self.packets_received: int = 0
+        self.corrupt_packets: int = 0
+        self.packets_lost: int = 0
+        self.reconnect_attempts: int = 0
+        self.rejected_video_packets: int = 0
         self.last_packet_time: float = 0.0
 
     @abc.abstractmethod
@@ -55,6 +62,14 @@ class RadioInterface(abc.ABC):
             packets_received=self.packets_received,
             last_packet_timestamp=self.last_packet_time,
             radio_type=self.radio_type,
+            is_virtual=self.is_virtual,
+            transport_mode=self.transport_mode,
+            corrupt_packets=self.corrupt_packets,
+            packets_lost=self.packets_lost,
+            reconnect_attempts=self.reconnect_attempts,
+            link_state="CONNECTED" if self.is_connected else self.link_state,
+            video_over_rf_supported=False,
+            rejected_video_packets=self.rejected_video_packets,
         )
 
 
@@ -69,8 +84,15 @@ class SimulatedRadioLink(RadioInterface):
         nominal_rssi_dbm: float = -62.0,
         nominal_latency_ms: float = 22.0,
         packet_loss_base_pct: float = 0.4,
+        frequency_mhz: int = 433,
+        tx_power_mw: int = 100,
     ):
-        super().__init__(radio_type="SIMULATED_RFD900X_915MHZ")
+        super().__init__(
+            radio_type=f"SIMULATED_SIK_{frequency_mhz}MHZ_{tx_power_mw}MW",
+            is_virtual=True,
+        )
+        self.frequency_mhz = frequency_mhz
+        self.tx_power_mw = tx_power_mw
         self.nominal_rssi = nominal_rssi_dbm
         self.nominal_latency = nominal_latency_ms
         self.base_loss = packet_loss_base_pct
@@ -122,29 +144,60 @@ class SimulatedRadioLink(RadioInterface):
 
 class SerialRadioLink(RadioInterface):
     """
-    Hardware Serial Ground Modem (RFD900x / LoRa / Telemetry Radio).
+    Hardware Serial Ground Modem (433 MHz 100mW SiK Telemetry Radio / Serial MAVLink).
     """
 
-    def __init__(self, port: str = "COM3", baud: int = 57600, radio_type: str = "RFD900X_HARDWARE"):
-        super().__init__(radio_type=radio_type)
+    def __init__(
+        self,
+        port: str = "COM3",
+        baud: int = 57600,
+        radio_type: str = "SIK_433MHZ_100MW",
+        frequency_mhz: int = 433,
+        tx_power_mw: int = 100,
+        transport=None,
+    ):
+        super().__init__(
+            radio_type=radio_type,
+            is_virtual=bool(getattr(transport, "is_virtual", False)),
+        )
         self.port = port
         self.baud = baud
+        self.frequency_mhz = frequency_mhz
+        self.tx_power_mw = tx_power_mw
+        self.transport = transport
         self._serial = None
+        self._last_error: Optional[str] = None
 
     async def connect(self) -> bool:
+        if self.transport is not None:
+            ok = self.transport.open()
+            self.is_connected = bool(ok)
+            self.link_state = "CONNECTED" if ok else "DISCONNECTED"
+            if ok:
+                self.rssi_dbm = -65.0
+                self.packet_loss_pct = 0.0
+                self.last_packet_time = time.time()
+            else:
+                self._last_error = self.transport.last_error
+            return self.is_connected
         try:
             import serial
             self._serial = serial.Serial(self.port, self.baud, timeout=0.1)
             self.is_connected = True
+            self.link_state = "CONNECTED"
             self.rssi_dbm = -65.0
             self.last_packet_time = time.time()
             return True
         except Exception as e:
+            self._last_error = str(e)
             print(f"[RadioLink] Hardware serial open failed ({self.port}): {e}")
             self.is_connected = False
+            self.link_state = "DISCONNECTED"
             return False
 
     async def disconnect(self) -> bool:
+        if self.transport is not None:
+            self.transport.close()
         if self._serial:
             try:
                 self._serial.close()
@@ -152,9 +205,16 @@ class SerialRadioLink(RadioInterface):
                 pass
             self._serial = None
         self.is_connected = False
+        self.link_state = "DISCONNECTED"
         return True
 
     async def send_packet(self, data: bytes) -> bool:
+        if self.transport is not None:
+            if not self.transport.is_open:
+                self.is_connected = False
+                self.link_state = "LINK_LOST"
+                return False
+            return self.transport.write(data) > 0
         if self._serial and self._serial.is_open:
             try:
                 self._serial.write(data)
@@ -162,3 +222,14 @@ class SerialRadioLink(RadioInterface):
             except Exception:
                 return False
         return False
+
+    async def read_packet(self, max_bytes: int = 4096) -> bytes:
+        if self.transport is not None:
+            return self.transport.read(max_bytes=max_bytes)
+        if self._serial and self._serial.is_open:
+            try:
+                waiting = getattr(self._serial, "in_waiting", 0)
+                return bytes(self._serial.read(min(max_bytes, waiting or 1)))
+            except Exception:
+                return b""
+        return b""

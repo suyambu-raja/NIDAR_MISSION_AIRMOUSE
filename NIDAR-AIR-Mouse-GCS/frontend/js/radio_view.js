@@ -11,19 +11,39 @@ class GCSRadioView {
   }
 
   updateRadio(rf) {
+    const isVirtual = Boolean(rf.is_virtual) || String(rf.radio_type || "").startsWith("SIMULATED");
+    const modeTag = isVirtual ? "[VIRTUAL SiK]" : "[433MHz SiK]";
+    const sikHealthEl = document.getElementById("health-sik-rf");
+
     if (this.badge) {
       if (!rf.connected) {
-        this.badge.textContent = "LINK LOST";
-        this.badge.className = "badge badge-critical";
+        this.badge.textContent = `NO SIGNAL ${modeTag}`;
+        this.badge.style.color = "#e74c3c";
+      } else if (isVirtual) {
+        this.badge.textContent = `SIMULATED (${rf.rssi_dbm} dBm)`;
+        this.badge.style.color = "#facc15";
       } else if (rf.signal_quality === "GOOD") {
-        this.badge.textContent = `GOOD (${rf.rssi_dbm} dBm)`;
-        this.badge.className = "badge badge-nominal";
+        this.badge.textContent = `GOOD (${rf.rssi_dbm} dBm) ${modeTag}`;
+        this.badge.style.color = "#2ecc71";
       } else if (rf.signal_quality === "FAIR") {
-        this.badge.textContent = `FAIR (${rf.rssi_dbm} dBm)`;
-        this.badge.className = "badge badge-warning";
+        this.badge.textContent = `FAIR (${rf.rssi_dbm} dBm) ${modeTag}`;
+        this.badge.style.color = "#f39c12";
       } else {
-        this.badge.textContent = `POOR (${rf.rssi_dbm} dBm)`;
-        this.badge.className = "badge badge-critical";
+        this.badge.textContent = `POOR (${rf.rssi_dbm} dBm) ${modeTag}`;
+        this.badge.style.color = "#e74c3c";
+      }
+    }
+
+    if (sikHealthEl) {
+      if (!rf.connected) {
+        sikHealthEl.textContent = "DISCONNECTED";
+        sikHealthEl.className = "tag-disconnected";
+      } else if (isVirtual) {
+        sikHealthEl.textContent = `SIMULATED (${rf.rssi_dbm} dBm)`;
+        sikHealthEl.className = "tag-sim";
+      } else {
+        sikHealthEl.textContent = `${rf.signal_quality} (${rf.rssi_dbm} dBm | ${rf.latency_ms}ms)`;
+        sikHealthEl.className = "tag-ok";
       }
     }
 

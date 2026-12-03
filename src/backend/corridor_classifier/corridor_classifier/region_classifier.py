@@ -57,7 +57,12 @@ class RegionClassifier:
         self.corridor_min_area = float(corridor_min_area_sqm)
         self.min_region_cells = int(min_region_cells)
 
-    def segment_and_classify(self, map_msg) -> List[Dict[str, Any]]:
+    def segment_and_classify(
+        self,
+        map_msg,
+        grid_origin_x: Optional[float] = None,
+        grid_origin_y: Optional[float] = None,
+    ) -> List[Dict[str, Any]]:
         """
         Extracts and classifies all connected free-space regions in the map.
 
@@ -114,8 +119,10 @@ class RegionClassifier:
                 unclassified_count += 1
                 label = f"Unclassified {unclassified_count}"
 
-            # Compute overlapping arena grid boxes (e.g. ["D4", "E4"])
-            grid_boxes = self._compute_grid_boxes(metrics["bounds"], origin_x, origin_y)
+            # Compute overlapping arena grid boxes relative to arena grid origin
+            gx = origin_x if grid_origin_x is None else float(grid_origin_x)
+            gy = origin_y if grid_origin_y is None else float(grid_origin_y)
+            grid_boxes = self._compute_grid_boxes(metrics["bounds"], gx, gy)
 
             classified_regions.append({
                 "region_id": idx + 1,
@@ -267,11 +274,16 @@ class RegionClassifier:
     def _compute_grid_boxes(self, bounds: Dict[str, float], origin_x: float, origin_y: float) -> List[str]:
         """
         Returns list of 1x1m arena grid box IDs (e.g. A1–O15) overlapping this region.
+        Subtracts small epsilon from exclusive upper bounds so exact 1m edges stay within box.
         """
-        min_col = max(0, min(ARENA_COLS - 1, int((bounds["min_x"] - origin_x) / GRID_BOX_SIZE_M)))
-        max_col = max(0, min(ARENA_COLS - 1, int((bounds["max_x"] - origin_x) / GRID_BOX_SIZE_M)))
-        min_row = max(0, min(ARENA_ROWS - 1, int((bounds["min_y"] - origin_y) / GRID_BOX_SIZE_M)))
-        max_row = max(0, min(ARENA_ROWS - 1, int((bounds["max_y"] - origin_y) / GRID_BOX_SIZE_M)))
+        eps = 1e-4
+        min_col = max(0, min(ARENA_COLS - 1, int(math.floor((bounds["min_x"] - origin_x + eps) / GRID_BOX_SIZE_M))))
+        max_col = max(0, min(ARENA_COLS - 1, int(math.floor((bounds["max_x"] - origin_x - eps) / GRID_BOX_SIZE_M))))
+        min_row = max(0, min(ARENA_ROWS - 1, int(math.floor((bounds["min_y"] - origin_y + eps) / GRID_BOX_SIZE_M))))
+        max_row = max(0, min(ARENA_ROWS - 1, int(math.floor((bounds["max_y"] - origin_y - eps) / GRID_BOX_SIZE_M))))
+
+        if max_col < min_col or max_row < min_row:
+            return []
 
         boxes = []
         for c in range(min_col, max_col + 1):

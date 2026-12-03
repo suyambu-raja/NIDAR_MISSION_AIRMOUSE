@@ -23,6 +23,7 @@ setup(
     entry_points={
         'console_scripts': [
             'detection_node = detection_node.detection_node:main',
+            'mlx90640_thermal_node = detection_node.mlx90640_node:main',
         ],
     },
 )

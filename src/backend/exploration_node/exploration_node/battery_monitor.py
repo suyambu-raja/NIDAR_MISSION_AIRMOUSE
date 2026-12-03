@@ -46,11 +46,10 @@ class Strategy(Enum):
     EXIT     = auto()   # < 12%  — abort, fly to exit immediately
 
 
-# Thresholds calibrated for 8000mAh 6S LiPo battery
-# 8000mAh at 12% = 960mAh remaining
+# Thresholds calibrated for 10000mAh 6S LiPo battery (PM02 power module)
+# 10000mAh at 12% = 1200mAh remaining
 # Sufficient for safe return from 15x15m arena
-# Previously calibrated for 4500mAh — recalibrated August 2026
-# NOTE: recalibrate again after real discharge tests on hardware
+# NOTE: recalibrate after real discharge tests on hardware
 NORMAL_THRESHOLD: float = 25.0    # battery > 25% = EXPLORE
 LOW_THRESHOLD:    float = 12.0    # battery 12-25% = RETURN
 CRITICAL_THRESHOLD: float = 12.0  # battery < 12% = EXIT
@@ -73,7 +72,13 @@ class BatteryMonitor:
             # Navigate directly to exit
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        normal_threshold: float = NORMAL_THRESHOLD,
+        low_threshold: float = LOW_THRESHOLD,
+    ) -> None:
+        self._normal_threshold = float(normal_threshold)
+        self._low_threshold = float(low_threshold)
         # Track current strategy to detect transitions (avoid log spam)
         self._current_strategy: Strategy = Strategy.EXPLORE
         self._last_logged_pct: float = 100.0
@@ -100,13 +105,16 @@ class BatteryMonitor:
         Strategy
             The exploration strategy the drone should follow right now.
         """
-        # Clamp to [0, 100] in case of sensor noise
+        # Clamp to [0, 100] in case of sensor noise; ignore negative unknown sentinels (-1.0)
+        battery_percentage = float(battery_percentage)
+        if battery_percentage < 0.0:
+            return self._current_strategy
         pct = max(0.0, min(100.0, battery_percentage))
 
         # Determine strategy from thresholds
-        if pct > NORMAL_THRESHOLD:
+        if pct > self._normal_threshold:
             new_strategy = Strategy.EXPLORE
-        elif pct > LOW_THRESHOLD:
+        elif pct > self._low_threshold:
             new_strategy = Strategy.RETURN
         else:
             new_strategy = Strategy.EXIT

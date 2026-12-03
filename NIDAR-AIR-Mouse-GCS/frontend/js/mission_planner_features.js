@@ -30,12 +30,12 @@ class MissionPlannerFeatureManager {
       { name: "EK3_SRC1_VELXY", val: "5", unit: "-", desc: "Velocity source (5=OpticalFlow for GPS-denied hover)", cat: "standard" },
       { name: "EK3_SRC1_POSZ",  val: "1", unit: "-", desc: "Vertical position source (1=Rangefinder/ToF LiDAR)", cat: "standard" },
       { name: "FS_THR_ENABLE",  val: "1", unit: "-", desc: "Throttle failsafe action (1=Return To Launch)", cat: "failsafe" },
-      { name: "FS_BATT_VOLT",   val: "14.8", unit: "V", desc: "Low battery threshold triggering RTL", cat: "failsafe" },
+      { name: "FS_BATT_VOLT",   val: "20.4", unit: "V", desc: "6S LiPo low battery threshold triggering RTL (PM02)", cat: "failsafe" },
       { name: "WPNAV_SPEED",    val: "70", unit: "cm/s", desc: "Corridor sweep autonomous exploration velocity", cat: "standard" },
       { name: "WPNAV_ACCEL",    val: "100", unit: "cm/s²", desc: "Waypoint navigation acceleration limit", cat: "standard" },
       { name: "RTL_ALT",        val: "250", unit: "cm", desc: "Return-To-Launch cruising altitude", cat: "failsafe" },
       { name: "PILOT_SPEED_UP", val: "250", unit: "cm/s", desc: "Pilot maximum climb rate", cat: "standard" },
-      { name: "BATT_CAPACITY",  val: "5200", unit: "mAh", desc: "4S LiPo battery pack capacity", cat: "standard" },
+      { name: "BATT_CAPACITY",  val: "10000", unit: "mAh", desc: "6S 10000mAh LiPo battery pack capacity", cat: "standard" },
       { name: "MOT_SPIN_ARM",   val: "0.15", unit: "%", desc: "Motor idle spin percentage when armed", cat: "advanced" },
       { name: "INS_GYRO_FILTER",val: "20", unit: "Hz", desc: "Gyro low-pass noise cutoff filter", cat: "advanced" },
       { name: "FENCE_ENABLE",   val: "1", unit: "-", desc: "Geofence boundary enforcement (1=Enabled)", cat: "geofence" },
@@ -346,8 +346,9 @@ class MissionPlannerFeatureManager {
         ctx.stroke();
       }
 
-      // Sampled Magnetometer Points
-      if (this.compassCalibActive) {
+      // Sampled Magnetometer Points (never synthesize fake samples when hardware disconnected)
+      const hwLocked = window._gcsControls && window._gcsControls.isHardwareLocked();
+      if (this.compassCalibActive && !hwLocked) {
         this.compassSamples = Math.min(1250, this.compassSamples + 4);
         const sampleEl = document.getElementById("compass-samples-count");
         const progEl = document.getElementById("compass-calib-prog");
@@ -414,8 +415,16 @@ class MissionPlannerFeatureManager {
     ];
 
     setInterval(() => {
+      const hwLocked = window._gcsControls && window._gcsControls.isHardwareLocked();
       const now = Date.now() / 1000;
       channels.forEach((ch, idx) => {
+        if (hwLocked) {
+          const bar = document.getElementById(`${ch.id}-bar`);
+          const readout = document.getElementById(`${ch.id}-val`);
+          if (bar) bar.style.width = "0%";
+          if (readout) readout.textContent = "NO SIGNAL";
+          return;
+        }
         let val = ch.base;
         if (this.radioCalibActive) {
           val = Math.round(ch.base + Math.sin(now * (1.2 + idx * 0.3)) * (ch.range * 0.8));

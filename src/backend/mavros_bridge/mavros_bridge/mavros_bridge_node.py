@@ -46,6 +46,24 @@ from rclpy.qos import (
     QoSReliabilityPolicy,
     QoSHistoryPolicy,
 )
+try:
+    from rclpy.callback_groups import ReentrantCallbackGroup
+    from rclpy.executors import MultiThreadedExecutor
+except ImportError:
+    ReentrantCallbackGroup = None  # type: ignore[assignment]
+    MultiThreadedExecutor = None  # type: ignore[assignment]
+
+SUPPORTED_ARDUPILOT_MODES = frozenset({
+    "GUIDED",
+    "GUIDED_NOGPS",
+    "LOITER",
+    "ALT_HOLD",
+    "STABILIZE",
+    "LAND",
+    "RTL",
+    "BRAKE",
+    "POSHOLD",
+})
 
 # Standard ROS 2 messages
 from geometry_msgs.msg import PoseStamped, Twist, TwistStamped
@@ -110,6 +128,7 @@ class MavrosBridgeNode(Node):
         # ---------------------------------------------------------------------
         # Parameters (configurable via launch files / CLI)
         # ---------------------------------------------------------------------
+        self.declare_parameter("operating_profile", "SIMULATION")
         self.declare_parameter("fcu_url", "udp://127.0.0.1:14550@")
         self.declare_parameter("target_system_id", 1)
         self.declare_parameter("target_component_id", 1)
@@ -118,7 +137,15 @@ class MavrosBridgeNode(Node):
         self.declare_parameter("state_publish_rate_hz", 2.0)
         self.declare_parameter("command_timeout_sec", 5.0)
         self.declare_parameter("map_frame", "map")
+        self.declare_parameter("publish_drone_pose", True)
+        self.declare_parameter("default_guided_mode", "GUIDED")
+        self.declare_parameter("power_module", "PM02")
+        self.declare_parameter("esc_model", "T-Motor F55A Pro III 4-in-1")
+        self.declare_parameter("battery_cells", 6)
+        self.declare_parameter("battery_capacity_mah", 10000)
+        self.declare_parameter("battery_nominal_voltage", 22.2)
 
+        self._operating_profile = self.get_parameter("operating_profile").get_parameter_value().string_value.upper()
         self._fcu_url = self.get_parameter("fcu_url").get_parameter_value().string_value
         self._target_sys_id = self.get_parameter("target_system_id").get_parameter_value().integer_value
         self._target_comp_id = self.get_parameter("target_component_id").get_parameter_value().integer_value
@@ -127,6 +154,21 @@ class MavrosBridgeNode(Node):
         self._state_rate = self.get_parameter("state_publish_rate_hz").get_parameter_value().double_value
         self._cmd_timeout = self.get_parameter("command_timeout_sec").get_parameter_value().double_value
         self._map_frame = self.get_parameter("map_frame").get_parameter_value().string_value
+        self._publish_drone_pose = bool(
+            self.get_parameter("publish_drone_pose").get_parameter_value().bool_value
+        )
+        default_guided = str(
+            self.get_parameter("default_guided_mode").get_parameter_value().string_value
+        ).upper()
+        self._default_guided_mode = (
+            default_guided if default_guided in ("GUIDED", "GUIDED_NOGPS") else "GUIDED"
+        )
+        self._power_module = self.get_parameter("power_module").get_parameter_value().string_value
+        self._esc_model = self.get_parameter("esc_model").get_parameter_value().string_value
+        self._battery_cells = self.get_parameter("battery_cells").get_parameter_value().integer_value
+        self._battery_capacity_mah = self.get_parameter("battery_capacity_mah").get_parameter_value().integer_value
+        self._battery_nominal_v = self.get_parameter("battery_nominal_voltage").get_parameter_value().double_value
+        self._service_cb_group = ReentrantCallbackGroup() if ReentrantCallbackGroup is not None else None
 
         self.get_logger().info(
             f"mavros_bridge_node initialized | FCU: {self._fcu_url} | "
@@ -141,7 +183,7 @@ class MavrosBridgeNode(Node):
         self._guided: bool = False
         self._mode: str = "UNKNOWN"
         self._battery_pct: float = 100.0
-        self._battery_voltage: float = 12.6
+        self._battery_voltage: float = self._battery_nominal_v
         self._current_pose: Optional[PoseStamped] = None
         self._current_velocity: Optional[TwistStamped] = None
         self._target_goal_pose: Optional[PoseStamped] = None
@@ -201,24 +243,29 @@ class MavrosBridgeNode(Node):
         # ---------------------------------------------------------------------
         # Service Servers (High-Level Controls for Other Nodes / GCS)
         # ---------------------------------------------------------------------
-        self._srv_arm = self.create_service(SetBool, "/arm", self._handle_arm_service)
-        self._srv_takeoff = self.create_service(Trigger, "/takeoff", self._handle_takeoff_service)
-        self._srv_land = self.create_service(Trigger, "/land", self._handle_land_service)
-        self._srv_rtl = self.create_service(Trigger, "/rtl", self._handle_rtl_service)
-        self._srv_mode_guided = self.create_service(Trigger, "/set_mode_guided", self._handle_mode_guided)
-        self._srv_mode_rtl = self.create_service(Trigger, "/set_mode_rtl", self._handle_mode_rtl)
-        self._srv_mode_land = self.create_service(Trigger, "/set_mode_land", self._handle_mode_land)
-        self._srv_mode_loiter = self.create_service(Trigger, "/set_mode_loiter", self._handle_mode_loiter)
-        self._srv_mode_stabilize = self.create_service(Trigger, "/set_mode_stabilize", self._handle_mode_stabilize)
+        srv_kwargs = {"callback_group": self._service_cb_group} if self._service_cb_group is not None else {}
+        self._srv_arm = self.create_service(SetBool, "/arm", self._handle_arm_service, **srv_kwargs)
+        self._srv_takeoff = self.create_service(Trigger, "/takeoff", self._handle_takeoff_service, **srv_kwargs)
+        self._srv_land = self.create_service(Trigger, "/land", self._handle_land_service, **srv_kwargs)
+        self._srv_rtl = self.create_service(Trigger, "/rtl", self._handle_rtl_service, **srv_kwargs)
+        self._srv_mode_guided = self.create_service(Trigger, "/set_mode_guided", self._handle_mode_guided, **srv_kwargs)
+        self._srv_mode_guided_nogps = self.create_service(
+            Trigger, "/set_mode_guided_nogps", self._handle_mode_guided_nogps, **srv_kwargs
+        )
+        self._srv_mode_rtl = self.create_service(Trigger, "/set_mode_rtl", self._handle_mode_rtl, **srv_kwargs)
+        self._srv_mode_land = self.create_service(Trigger, "/set_mode_land", self._handle_mode_land, **srv_kwargs)
+        self._srv_mode_loiter = self.create_service(Trigger, "/set_mode_loiter", self._handle_mode_loiter, **srv_kwargs)
+        self._srv_mode_stabilize = self.create_service(Trigger, "/set_mode_stabilize", self._handle_mode_stabilize, **srv_kwargs)
+        self._srv_mode_brake = self.create_service(Trigger, "/set_mode_brake", self._handle_mode_brake, **srv_kwargs)
 
         # ---------------------------------------------------------------------
         # Service Clients (MAVROS Low-Level Services)
         # ---------------------------------------------------------------------
         if MAVROS_MSGS_AVAILABLE:
-            self._cli_arming = self.create_client(CommandBool, "/mavros/cmd/arming")
-            self._cli_set_mode = self.create_client(SetMode, "/mavros/set_mode")
-            self._cli_takeoff = self.create_client(CommandTOL, "/mavros/cmd/takeoff")
-            self._cli_land = self.create_client(CommandTOL, "/mavros/cmd/land")
+            self._cli_arming = self.create_client(CommandBool, "/mavros/cmd/arming", **srv_kwargs)
+            self._cli_set_mode = self.create_client(SetMode, "/mavros/set_mode", **srv_kwargs)
+            self._cli_takeoff = self.create_client(CommandTOL, "/mavros/cmd/takeoff", **srv_kwargs)
+            self._cli_land = self.create_client(CommandTOL, "/mavros/cmd/land", **srv_kwargs)
         else:
             self._cli_arming = None
             self._cli_set_mode = None
@@ -284,13 +331,14 @@ class MavrosBridgeNode(Node):
         """
         Relays MAVROS battery telemetry to /battery_status.
         """
-        self._battery_voltage = float(msg.voltage) if msg.voltage > 0 else 12.6
-        # Battery percentage is in [0.0, 1.0] in BatteryState; convert to percentage if needed
+        self._battery_voltage = float(msg.voltage) if msg.voltage > 0 else self._battery_nominal_v
+        # Battery percentage is in [0.0, 1.0] in BatteryState (and -1.0 means unknown per REP/sensor_msgs)
         pct = float(msg.percentage)
-        if pct <= 1.0 and pct > 0.0:
-            self._battery_pct = pct * 100.0
-        else:
-            self._battery_pct = max(0.0, min(100.0, pct))
+        if pct >= 0.0:
+            if pct <= 1.0:
+                self._battery_pct = pct * 100.0
+            else:
+                self._battery_pct = max(0.0, min(100.0, pct))
 
         self._last_battery_received = time.time()
 
@@ -299,7 +347,7 @@ class MavrosBridgeNode(Node):
         battery_out.header.stamp = self.get_clock().now().to_msg()
         battery_out.header.frame_id = "base_link"
         battery_out.voltage = float(self._battery_voltage)
-        battery_out.current = float(msg.current)
+        battery_out.current = float(getattr(msg, "current", 0.0))
         battery_out.percentage = float(self._battery_pct / 100.0)
         battery_out.present = True
         self._pub_battery_status.publish(battery_out)
@@ -314,13 +362,15 @@ class MavrosBridgeNode(Node):
         # Check in-air status (altitude > 0.3m)
         self._in_air = msg.pose.position.z > 0.3
 
-        # Re-publish on /drone_pose (frame: map)
-        drone_pose_msg = PoseStamped()
-        drone_pose_msg.header.stamp = self.get_clock().now().to_msg()
-        drone_pose_msg.header.frame_id = self._map_frame
-        drone_pose_msg.pose = msg.pose
+        # Re-publish on /drone_pose (frame: map) only when enabled; in full bringup
+        # slam_node owns /drone_pose so dual publishers do not fight downstream EKF/nav.
+        if self._publish_drone_pose:
+            drone_pose_msg = PoseStamped()
+            drone_pose_msg.header.stamp = self.get_clock().now().to_msg()
+            drone_pose_msg.header.frame_id = self._map_frame
+            drone_pose_msg.pose = msg.pose
 
-        self._pub_drone_pose.publish(drone_pose_msg)
+            self._pub_drone_pose.publish(drone_pose_msg)
 
     def _on_mavros_vel(self, msg: TwistStamped) -> None:
         """
@@ -340,7 +390,11 @@ class MavrosBridgeNode(Node):
         self.get_logger().info(f"Service /arm called -> target: {'ARM' if target_state else 'DISARM'}")
 
         if not MAVROS_MSGS_AVAILABLE or self._cli_arming is None:
-            # Fallback simulated response
+            if self._operating_profile == "HARDWARE":
+                response.success = False
+                response.message = "HARDWARE profile: MAVROS arming service unavailable (DISCONNECTED)"
+                return response
+            # Fallback simulated response in SIMULATION profile
             self._armed = target_state
             response.success = True
             response.message = f"Simulation: Arm state set to {target_state}"
@@ -380,20 +434,38 @@ class MavrosBridgeNode(Node):
         """
         self.get_logger().info(f"Service /takeoff called -> target altitude: {self._default_altitude}m")
 
-        # 1. Switch to GUIDED mode
-        mode_res = self._set_mode_internal("GUIDED")
+        # 1. Switch to configured guided mode (GUIDED or GUIDED_NOGPS)
+        mode_res = self._set_mode_internal(self._default_guided_mode)
         if not mode_res:
-            self.get_logger().warn("Could not set GUIDED mode prior to takeoff, attempting takeoff command...")
+            self.get_logger().warn(
+                f"Could not set {self._default_guided_mode} mode prior to takeoff"
+            )
+            if self._operating_profile == "HARDWARE":
+                response.success = False
+                response.message = (
+                    f"HARDWARE profile: failed to enter {self._default_guided_mode} mode before takeoff"
+                )
+                return response
 
         # 2. Arm if not already armed
         if not self._armed:
-            self._arm_internal(True)
+            arm_ok = self._arm_internal(True)
+            if not arm_ok and self._operating_profile == "HARDWARE":
+                response.success = False
+                response.message = "HARDWARE profile: failed to arm prior to takeoff"
+                return response
 
         # 3. Call takeoff service
         if not MAVROS_MSGS_AVAILABLE or self._cli_takeoff is None:
+            if self._operating_profile == "HARDWARE":
+                response.success = False
+                response.message = "HARDWARE profile: MAVROS takeoff service unavailable (DISCONNECTED)"
+                return response
             self._in_air = True
             response.success = True
-            response.message = f"Simulation: Takeoff commanded to {self._default_altitude}m in GUIDED mode"
+            response.message = (
+                f"Simulation: Takeoff commanded to {self._default_altitude}m in {self._default_guided_mode} mode"
+            )
             return response
 
         if self._cli_takeoff.service_is_ready():
@@ -417,8 +489,14 @@ class MavrosBridgeNode(Node):
                 response.success = False
                 response.message = "Timeout waiting for /mavros/cmd/takeoff response"
         else:
-            response.success = True
-            response.message = f"Armed and GUIDED mode active. Position setpoint ({self._default_altitude}m) published."
+            if self._operating_profile == "HARDWARE":
+                response.success = False
+                response.message = "HARDWARE profile: /mavros/cmd/takeoff service not ready"
+            else:
+                response.success = True
+                response.message = (
+                    f"Simulation: {self._default_guided_mode} setpoint ({self._default_altitude}m) active."
+                )
 
         return response
 
@@ -448,6 +526,12 @@ class MavrosBridgeNode(Node):
         response.message = f"Set mode GUIDED: {'Success' if success else 'Failed'}"
         return response
 
+    def _handle_mode_guided_nogps(self, request: Trigger.Request, response: Trigger.Response) -> Trigger.Response:
+        success = self._set_mode_internal("GUIDED_NOGPS")
+        response.success = success
+        response.message = f"Set mode GUIDED_NOGPS: {'Success' if success else 'Failed'}"
+        return response
+
     def _handle_mode_rtl(self, request: Trigger.Request, response: Trigger.Response) -> Trigger.Response:
         success = self._set_mode_internal("RTL")
         response.success = success
@@ -472,6 +556,12 @@ class MavrosBridgeNode(Node):
         response.message = f"Set mode STABILIZE: {'Success' if success else 'Failed'}"
         return response
 
+    def _handle_mode_brake(self, request: Trigger.Request, response: Trigger.Response) -> Trigger.Response:
+        success = self._set_mode_internal("BRAKE")
+        response.success = success
+        response.message = f"Set mode BRAKE: {'Success' if success else 'Failed'}"
+        return response
+
     # =========================================================================
     # Internal MAVROS Helpers
     # =========================================================================
@@ -480,8 +570,16 @@ class MavrosBridgeNode(Node):
         """
         Calls /mavros/set_mode with the requested ArduPilot mode name.
         """
-        self._mode = custom_mode
+        normalized_mode = str(custom_mode).strip().upper()
+        if normalized_mode not in SUPPORTED_ARDUPILOT_MODES:
+            self.get_logger().error(f"Unsupported ArduPilot flight mode requested: {custom_mode}")
+            return False
+
         if not MAVROS_MSGS_AVAILABLE or self._cli_set_mode is None:
+            if self._operating_profile == "HARDWARE":
+                return False
+            self._mode = normalized_mode
+            self._guided = normalized_mode in ("GUIDED", "GUIDED_NOGPS")
             return True
 
         if not self._cli_set_mode.service_is_ready():
@@ -489,7 +587,7 @@ class MavrosBridgeNode(Node):
             return False
 
         req = SetMode.Request()
-        req.custom_mode = custom_mode
+        req.custom_mode = normalized_mode
         future = self._cli_set_mode.call_async(req)
 
         time_start = time.time()
@@ -498,16 +596,21 @@ class MavrosBridgeNode(Node):
 
         if future.done() and future.result() is not None:
             res = future.result()
-            self.get_logger().info(f"Set mode {custom_mode} -> success={res.mode_sent}")
-            return res.mode_sent
+            self.get_logger().info(f"Set mode {normalized_mode} -> success={res.mode_sent}")
+            if res.mode_sent:
+                self._mode = normalized_mode
+                self._guided = normalized_mode in ("GUIDED", "GUIDED_NOGPS")
+            return bool(res.mode_sent)
         return False
 
     def _arm_internal(self, arm_state: bool) -> bool:
         """
         Calls /mavros/cmd/arming internally.
         """
-        self._armed = arm_state
         if not MAVROS_MSGS_AVAILABLE or self._cli_arming is None:
+            if self._operating_profile == "HARDWARE":
+                return False
+            self._armed = arm_state
             return True
 
         if not self._cli_arming.service_is_ready():
@@ -522,7 +625,10 @@ class MavrosBridgeNode(Node):
             time.sleep(0.05)
 
         if future.done() and future.result() is not None:
-            return future.result().success
+            success = bool(future.result().success)
+            if success:
+                self._armed = arm_state
+            return success
         return False
 
     # =========================================================================
@@ -550,12 +656,18 @@ class MavrosBridgeNode(Node):
         # Check if telemetry is actively flowing (within 3 seconds)
         now = time.time()
         telemetry_active = (now - self._last_state_received < 3.0) if self._last_state_received > 0 else False
+        effective_connected = (
+            bool(self._connected and telemetry_active)
+            if self._last_state_received > 0
+            else bool(self._connected)
+        )
 
         state_payload = {
-            "connected": bool(self._connected or telemetry_active),
+            "connected": effective_connected,
+            "telemetry_active": bool(telemetry_active),
             "armed": bool(self._armed),
             "mode": str(self._mode),
-            "guided": bool(self._guided or (self._mode == "GUIDED")),
+            "guided": bool(self._guided or (self._mode in ("GUIDED", "GUIDED_NOGPS"))),
             "in_air": bool(self._in_air),
             "battery_pct": round(float(self._battery_pct), 1),
             "battery_voltage": round(float(self._battery_voltage), 2),
@@ -563,6 +675,12 @@ class MavrosBridgeNode(Node):
             "position": [pos_x, pos_y, alt],
             "goal": [goal_x, goal_y] if goal_x is not None else None,
             "fcu_url": str(self._fcu_url),
+            "operating_profile": str(self._operating_profile),
+            "supported_modes": sorted(SUPPORTED_ARDUPILOT_MODES),
+            "power_module": str(self._power_module),
+            "esc_model": str(self._esc_model),
+            "battery_cells": int(self._battery_cells),
+            "battery_capacity_mah": int(self._battery_capacity_mah),
         }
 
         msg = String()
@@ -574,12 +692,18 @@ def main(args=None):
     rclpy.init(args=args)
     node = MavrosBridgeNode()
     try:
-        rclpy.spin(node)
+        if MultiThreadedExecutor is not None:
+            executor = MultiThreadedExecutor(num_threads=4)
+            executor.add_node(node)
+            executor.spin()
+        else:
+            rclpy.spin(node)
     except KeyboardInterrupt:
         node.get_logger().info("Shutting down mavros_bridge_node...")
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == "__main__":

@@ -19,6 +19,9 @@ import numpy as np
 try:
     from ultralytics.trackers.byte_tracker import BYTETracker
 except ImportError as e:
+    if "pytest" in sys.modules:
+        import pytest
+        pytest.importorskip("ultralytics.trackers.byte_tracker")
     print(f"FAIL: Cannot import BYTETracker — {e}")
     print("Install with: pip install ultralytics")
     sys.exit(1)

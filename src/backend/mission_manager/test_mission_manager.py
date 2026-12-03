@@ -103,3 +103,50 @@ def test_failsafe_transition_and_abort(manager):
     result = manager._handle_abort(req, resp)
     assert result.success is True
     assert manager._state == RescueMissionState.ABORTED
+
+
+def test_hardware_profile_reports_disconnected_and_unverified(manager):
+    """Verify HARDWARE profile reports unavailable sensors as DISCONNECTED/UNVERIFIED."""
+    manager._operating_profile = "HARDWARE"
+    published = []
+    manager._pub_sensor_health.publish = lambda msg: published.append(json.loads(msg.data))
+
+    manager._publish_all_status(time.time())
+    assert len(published) == 1
+    health = published[0]
+    assert health["operating_profile"] == "HARDWARE"
+    assert health["lidar_health"] is False
+    assert health["rgb_camera_health"] is False
+    assert health["thermal_camera_health"] is False
+    assert health["oakd_depth_health"] is False
+    assert health["optical_flow_health"] is False
+    assert health["rangefinder_health"] is False
+    assert health["flight_controller_health"] is False
+    assert health["battery_health"] is False
+
+    statuses = health["sensor_statuses"]
+    assert statuses["flight_controller"] == "DISCONNECTED"
+    assert statuses["thermal_array_mlx90640"] == "DISCONNECTED"
+    assert statuses["lidar"] == "UNVERIFIED"
+    assert statuses["rgb_camera"] == "UNVERIFIED"
+    assert statuses["stereo_camera"] == "UNVERIFIED"
+    assert statuses["optical_flow"] == "UNVERIFIED"
+    assert statuses["downward_rangefinder"] == "UNVERIFIED"
+
+
+def test_resource_monitoring_in_sensor_health(manager, tmp_path):
+    """Verify mission_manager publishes configurable CPU, RAM, temp, and storage metrics."""
+    tz = tmp_path / "temp"
+    tz.write_text("77200\n", encoding="utf-8")
+    manager._thermal_zone_path = str(tz)
+    manager._storage_path = str(tmp_path)
+    manager._temp_warn_c = 75.0
+
+    published = []
+    manager._pub_sensor_health.publish = lambda msg: published.append(json.loads(msg.data))
+
+    manager._publish_all_status(time.time())
+    res = published[0]["system_resources"]
+    assert res["temperature_c"] == 77.2
+    assert 0.0 <= res["storage_pct"] <= 100.0
+    assert any("TEMP_HIGH:77.2C" in a for a in res["alerts"])

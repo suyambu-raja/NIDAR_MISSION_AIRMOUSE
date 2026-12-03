@@ -33,15 +33,13 @@ slam_toolbox:
     # -------------------------------------------------------------------------
     # TF / frame configuration
     # -------------------------------------------------------------------------
-    # These must match the static transform published in rplidar_launch.py
-    odom_frame: odom             # Odometry frame (slam_toolbox manages this internally)
+    # TF frames: slam_toolbox computes map -> odom, while an external odometry
+    # source (EKF / VO / laser odometry) must publish odom -> base_link.
+    odom_frame: odom             # External odometry parent frame
     map_frame: map               # Global map frame — all poses expressed here
     base_frame: base_link        # Drone body frame
     scan_topic: /scan            # Must match RPLIDAR driver's publish topic
 
-    # Use slam_toolbox's internal odometry (pose graph) rather than wheel odom.
-    # We have no wheel encoders — the drone uses scan-matching for odometry.
-    # Setting this to true makes slam_toolbox generate its own odom from scans.
     mode: mapping
 
     # -------------------------------------------------------------------------
@@ -68,10 +66,8 @@ slam_toolbox:
     # spot where reflections from the drone frame itself can corrupt measurements)
     minimum_laser_range: 0.15
 
-    # Scan buffer: how many recent scans to keep in memory for scan-matching.
-    # 2 → lightweight, matches current and previous scan only.
-    # More = better accuracy but higher RAM and CPU on Pi4.
-    scan_buffer_size: 2
+    # Scan buffer: retain >= 20 scans to support loop_match_minimum_chain_size (10)
+    scan_buffer_size: 20
     scan_buffer_maximum_scan_distance: 10.0   # [m] max scan distance kept in buffer
 
     # -------------------------------------------------------------------------
@@ -124,16 +120,16 @@ slam_toolbox:
     # Loop closure kicks in when the drone re-visits an already-mapped area.
     # In a 15×15m maze the drone will revisit rooms often.
 
-    # How often to run the loop closure search [s]
+    # Loop closure parameters (physical loop-closure accuracy remains unverified until hardware arena tests)
+    do_loop_closing: true
+    loop_search_maximum_distance: 3.0
     loop_search_space_dimension: 8.0     # [m] radius to search for loop candidates
     loop_match_minimum_chain_size: 10    # min scans in a chain to consider a loop
     loop_match_maximum_variance_covariance: 0.4  # reject high-uncertainty loops
 
     # Minimum match score (0–1) for a candidate to be accepted as a loop closure.
-    # 0.55 is intentionally conservative to avoid false loop closures in
-    # visually-similar corridor segments (symmetric mazes can confuse matchers).
-    loop_match_minimum_response_coarse: 0.35
-    loop_match_minimum_response_fine: 0.45
+    loop_match_minimum_response_coarse: 0.45
+    loop_match_minimum_response_fine: 0.55
 
     # -------------------------------------------------------------------------
     # Ceres solver settings (CPU budget for Pi4)

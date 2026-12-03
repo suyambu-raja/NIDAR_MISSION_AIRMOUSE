@@ -106,7 +106,7 @@ class VideoBridgeNode(Node if ROS2_AVAILABLE else object):
         self.create_subscription(Image, "/camera/image_raw", self.on_rgb_frame, sensor_qos)
         self.create_subscription(Image, "/camera_frame", self.on_rgb_frame, sensor_qos)
 
-        # Thermal Camera (FLIR Lepton)
+        # Thermal Camera (MLX90640 32x24)
         self.create_subscription(Image, "/thermal/image_raw", self.on_thermal_frame, sensor_qos)
         self.create_subscription(Image, "/thermal_frame", self.on_thermal_frame, sensor_qos)
 

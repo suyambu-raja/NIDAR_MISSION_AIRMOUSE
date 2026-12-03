@@ -18,8 +18,11 @@ class MessageType(str, Enum):
     MISSION_STATUS = "mission_status"
     RADIO_STATUS = "radio_status"
     SYSTEM_HEALTH = "system_health"
+    RESOURCE_STATUS = "resource_status"
     EVENT_LOG = "event_log"
+    SAFETY_ALERT = "safety_alert"
     COMMAND = "command"
+    COMMAND_ACK = "command_ack"
     HEARTBEAT = "heartbeat"
 
 
@@ -129,7 +132,15 @@ class RadioStatusPayload:
     latency_ms: float = 0.0                  # e.g. 24 ms
     packets_received: int = 0
     last_packet_timestamp: float = field(default_factory=time.time)
-    radio_type: str = "SIMULATED_RFD900X"
+    radio_type: str = "SIMULATED_SIK_433MHZ_100MW"
+    is_virtual: bool = True
+    transport_mode: str = "VIRTUAL_SERIAL"   # "VIRTUAL_SERIAL" vs "PHYSICAL_SERIAL"
+    corrupt_packets: int = 0
+    packets_lost: int = 0
+    reconnect_attempts: int = 0
+    link_state: str = "DISCONNECTED"         # "CONNECTED", "LINK_LOST", "RECONNECTING", "DISCONNECTED"
+    video_over_rf_supported: bool = False
+    rejected_video_packets: int = 0
 
     def to_dict(self) -> Dict[str, Any]:
         d = asdict(self)
@@ -151,6 +162,23 @@ class SystemHealthPayload:
     last_telemetry_time: float = 0.0
     last_map_time: float = 0.0
     last_survivor_time: float = 0.0
+    profile: str = "SIMULATION"
+    thermal_array_status: str = "SIMULATED"
+    stereo_camera_status: str = "UNVERIFIED"
+    rangefinder_status: str = "UNVERIFIED"
+    ai_accelerator_status: str = "UNVERIFIED"
+    flight_controller_status: str = "SIMULATED"
+    radio_status: str = "SIMULATED"
+    compute_platform: str = "Raspberry Pi 5 (8GB)"
+    thermal_sensor_model: str = "MLX90640 (32x24)"
+    thermal_sensor_verified: bool = False
+    ai_accelerator_model: str = "Hailo-8L (13 TOPS)"
+    ai_backend_mode: str = "auto"
+    flight_controller_model: str = "Pixhawk 6C"
+    power_module_model: str = "PM02 (6S 10000mAh)"
+    radio_model: str = "433 MHz SiK 100mW"
+    hardware_available: bool = False
+    optional_sensors: Dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         d = asdict(self)

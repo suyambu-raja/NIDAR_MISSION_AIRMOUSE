@@ -78,6 +78,55 @@ class _MavlinkWorker(QThread):
         self._is_connected = False
         self._last_heartbeat = 0.0
 
+    def _process_mavlink_msg(self, msg, now: Optional[float] = None) -> None:
+        """Updates TelemetryData from a decoded MAVLink message (NED -> ENU conversion)."""
+        now = time.time() if now is None else now
+        msg_type = msg.get_type()
+
+        if msg_type == "HEARTBEAT":
+            self._last_heartbeat = now
+            if not self._is_connected:
+                self._is_connected = True
+                self.connected_status.emit(True)
+                self.log_message.emit(f"Pixhawk Heartbeat acquired (SysID: {msg.get_srcSystem()})")
+                self._request_data_streams()
+
+            if mavutil is not None:
+                self._latest_telem.armed = (msg.base_mode & mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED) != 0
+                self._latest_telem.flight_mode = mavutil.mode_string_v10(msg)
+
+        elif msg_type == "ATTITUDE":
+            self._latest_telem.roll_deg = math.degrees(msg.roll)
+            self._latest_telem.pitch_deg = math.degrees(msg.pitch)
+            self._latest_telem.yaw_deg = (math.degrees(msg.yaw) + 360.0) % 360.0
+            self._latest_telem.heading_deg = self._latest_telem.yaw_deg
+
+        elif msg_type == "LOCAL_POSITION_NED":
+            # Convert MAVLink NED (North, East, Down) -> ROS/GCS ENU (East, North, Up)
+            self._latest_telem.x_m = float(msg.y)
+            self._latest_telem.y_m = float(msg.x)
+            self._latest_telem.z_m = -float(msg.z)
+            self._latest_telem.altitude_m = -float(msg.z)
+            self._latest_telem.ground_speed_mps = math.hypot(msg.vx, msg.vy)
+
+        elif msg_type == "BATTERY_STATUS":
+            if len(msg.voltages) > 0 and msg.voltages[0] != 65535:
+                self._latest_telem.battery_voltage_v = msg.voltages[0] / 1000.0
+            if msg.current_battery != -1:
+                self._latest_telem.battery_current_a = msg.current_battery / 100.0
+            if msg.battery_remaining != -1:
+                self._latest_telem.battery_percentage = float(msg.battery_remaining)
+
+        elif msg_type == "SYS_STATUS":
+            if mavutil is not None:
+                sensors_ok = (msg.onboard_control_sensors_health & mavutil.mavlink.MAV_SYS_STATUS_AHRS) != 0
+                self._latest_telem.ekf_healthy = sensors_ok
+            if msg.voltage_battery != 65535:
+                self._latest_telem.battery_voltage_v = msg.voltage_battery / 1000.0
+
+        self._latest_telem.timestamp = now
+        self._latest_telem.mavlink_connected = True
+
     def run(self):
         if mavutil is None:
             self.log_message.emit("Error: pymavlink library is not installed.")
@@ -99,50 +148,7 @@ class _MavlinkWorker(QThread):
                 now = time.time()
 
                 if msg is not None:
-                    msg_type = msg.get_type()
-
-                    if msg_type == "HEARTBEAT":
-                        self._last_heartbeat = now
-                        if not self._is_connected:
-                            self._is_connected = True
-                            self.connected_status.emit(True)
-                            self.log_message.emit(f"Pixhawk Heartbeat acquired (SysID: {msg.get_srcSystem()})")
-                            # Request data streams
-                            self._request_data_streams()
-
-                        self._latest_telem.armed = (msg.base_mode & mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED) != 0
-                        self._latest_telem.flight_mode = mavutil.mode_string_v10(msg)
-
-                    elif msg_type == "ATTITUDE":
-                        self._latest_telem.roll_deg = math.degrees(msg.roll)
-                        self._latest_telem.pitch_deg = math.degrees(msg.pitch)
-                        self._latest_telem.yaw_deg = (math.degrees(msg.yaw) + 360.0) % 360.0
-                        self._latest_telem.heading_deg = self._latest_telem.yaw_deg
-
-                    elif msg_type == "LOCAL_POSITION_NED":
-                        self._latest_telem.x_m = msg.x
-                        self._latest_telem.y_m = msg.y
-                        self._latest_telem.z_m = -msg.z
-                        self._latest_telem.altitude_m = -msg.z
-                        self._latest_telem.ground_speed_mps = math.hypot(msg.vx, msg.vy)
-
-                    elif msg_type == "BATTERY_STATUS":
-                        if len(msg.voltages) > 0 and msg.voltages[0] != 65535:
-                            self._latest_telem.battery_voltage_v = msg.voltages[0] / 1000.0
-                        if msg.current_battery != -1:
-                            self._latest_telem.battery_current_a = msg.current_battery / 100.0
-                        if msg.battery_remaining != -1:
-                            self._latest_telem.battery_percentage = float(msg.battery_remaining)
-
-                    elif msg_type == "SYS_STATUS":
-                        # Estimator / EKF flags
-                        sensors_ok = (msg.onboard_control_sensors_health & mavutil.mavlink.MAV_SYS_STATUS_AHRS) != 0
-                        self._latest_telem.ekf_healthy = sensors_ok
-                        if msg.voltage_battery != 65535:
-                            self._latest_telem.battery_voltage_v = msg.voltage_battery / 1000.0
-
-                    self._latest_telem.timestamp = now
-                    self._latest_telem.mavlink_connected = True
+                    self._process_mavlink_msg(msg, now)
                     self.telemetry_ready.emit(self._latest_telem)
 
                 # Check heartbeat timeout (2.5s)

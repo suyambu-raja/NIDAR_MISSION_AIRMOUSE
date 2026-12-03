@@ -12,7 +12,9 @@ Architecture:
 Usage:
     python main.py
 """
+import argparse
 import asyncio
+import os
 from pathlib import Path
 import sys
 import threading
@@ -28,14 +30,22 @@ from config.config_manager import ConfigManager
 from communication.ros2_integration_manager import ROS2IntegrationManager
 
 
-async def run_gcs(host: str = "0.0.0.0", port: int = 8080, auto_open_browser: bool = True):
+async def run_gcs(
+    host: str = "0.0.0.0",
+    port: int = 8080,
+    auto_open_browser: bool = True,
+    profile: str | None = None,
+):
     """Runs the asynchronous GCS Backend and serves the HTML5 Frontend."""
     print("=" * 72)
     print("   NIDAR AIRMOUSE GROUND CONTROL STATION (GCS)")
     print("   Track 1 - Mission 2 (AIR Mouse) Autonomous Indoor Challenge")
     print("=" * 72)
 
-    cfg_mgr = ConfigManager()
+    profile_override = profile or os.environ.get("NIDAR_PROFILE")
+    cfg_mgr = ConfigManager(profile_override=profile_override)
+    cfg_mgr.validate_or_raise()
+    print(f"[GCS] Active Operating Profile: {cfg_mgr.config.active_profile_name}")
     server = None
     current_port = port
     max_attempts = 5
@@ -59,35 +69,43 @@ async def run_gcs(host: str = "0.0.0.0", port: int = 8080, auto_open_browser: bo
     ros2_manager = ROS2IntegrationManager(server.queue, server=server)
     ros2_manager.start()
 
-    # Video Source Configuration (Webcam / YOLO / RTSP / Simulation)
+    # Video Source Configuration (respecting SIMULATION vs HARDWARE isolation)
     video_source = str(cfg_mgr.get("video_source", "simulation")).lower()
     webcam_provider = None
 
-    if video_source in ("webcam", "usb", "rtsp"):
-        try:
-            from vision.webcam_provider import WebcamWithDetection
-            cam_idx = cfg_mgr.get("webcam_index", 0)
-            if video_source == "rtsp":
-                cam_idx = cfg_mgr.get("rtsp_url", cam_idx)
+    if cfg_mgr.config.is_hardware_mode and video_source in ("simulation", "simulated"):
+        print("[GCS] HARDWARE profile: simulation video disabled.")
+    elif video_source in ("webcam", "usb", "rtsp"):
+        if cfg_mgr.config.is_hardware_mode and not cfg_mgr.config.hardware.optional_sensors.rgb_camera.enabled:
+            print("[GCS] HARDWARE profile: RGB camera is UNCONFIRMED/disabled; skipping webcam stream.")
+        else:
+            try:
+                from vision.webcam_provider import WebcamWithDetection
+                cam_idx = cfg_mgr.get("webcam_index", 0)
+                if video_source == "rtsp":
+                    cam_idx = cfg_mgr.get("rtsp_url", cam_idx)
 
-            webcam = WebcamWithDetection(
-                camera_index=cam_idx,
-                width=int(cfg_mgr.get("webcam_width", 640)),
-                height=int(cfg_mgr.get("webcam_height", 480)),
-                model_path=cfg_mgr.get("yolo_model_path", "src/backend/detection_node/human_dataset/best.pt"),
-                conf=float(cfg_mgr.get("yolo_confidence", 0.45)),
-            )
-            server.webcam_provider = webcam
-            webcam_thread = threading.Thread(
-                target=webcam.start,
-                args=(server.queue,),
-                daemon=True
-            )
-            webcam_thread.start()
-            webcam_provider = webcam
-            print(f"✅ [GCS] Webcam started ({video_source}) — streaming to GCS with YOLOv8 detection")
-        except Exception as e:
-            print(f"⚠️ [GCS] Could not initialize webcam stream ({e}). Falling back to simulation.")
+                webcam = WebcamWithDetection(
+                    camera_index=cam_idx,
+                    width=int(cfg_mgr.get("webcam_width", 640)),
+                    height=int(cfg_mgr.get("webcam_height", 480)),
+                    model_path=cfg_mgr.get("yolo_model_path", ""),
+                    conf=float(cfg_mgr.get("yolo_confidence", 0.45)),
+                )
+                server.webcam_provider = webcam
+                webcam_thread = threading.Thread(
+                    target=webcam.start,
+                    args=(server.queue,),
+                    daemon=True
+                )
+                webcam_thread.start()
+                webcam_provider = webcam
+                print(f"[GCS] Camera stream started ({video_source})")
+            except Exception as e:
+                if cfg_mgr.config.is_hardware_mode:
+                    print(f"[GCS] HARDWARE profile: camera init failed ({e}); reporting DISCONNECTED (no simulation fallback).")
+                else:
+                    print(f"[GCS] Could not initialize webcam stream ({e}). Falling back to simulation.")
 
     display_host = "127.0.0.1" if host == "0.0.0.0" else host
     url = f"http://{display_host}:{current_port}"
@@ -121,8 +139,21 @@ async def run_gcs(host: str = "0.0.0.0", port: int = 8080, auto_open_browser: bo
 
 def main():
     """Main sync wrapper."""
+    parser = argparse.ArgumentParser(description="NIDAR AirMouse Ground Control Station")
+    parser.add_argument("--profile", choices=["SIMULATION", "HARDWARE"], default=None)
+    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--no-browser", action="store_true")
+    args, _ = parser.parse_known_args()
     try:
-        asyncio.run(run_gcs())
+        asyncio.run(
+            run_gcs(
+                host=args.host,
+                port=args.port,
+                auto_open_browser=not args.no_browser,
+                profile=args.profile,
+            )
+        )
     except KeyboardInterrupt:
         print("\n[GCS] Shutdown completed.")
         sys.exit(0)

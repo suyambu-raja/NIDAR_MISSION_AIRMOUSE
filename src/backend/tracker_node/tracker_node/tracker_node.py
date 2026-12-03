@@ -14,14 +14,93 @@ import argparse
 # Import custom message types
 from nidar_msgs.msg import SurvivorDetection, SurvivorArray
 
-# Import ByteTrack from Ultralytics
+# Import ByteTrack from Ultralytics (optional; pure-NumPy IoU fallback for RPi 5 / Hailo profile)
 try:
     from ultralytics.trackers.byte_tracker import BYTETracker
-except ImportError as e:
-    import sys
-    print(f"Failed to import BYTETracker from Ultralytics: {e}", file=sys.stderr)
-    print("Please ensure you are running in the correct environment with Ultralytics installed.", file=sys.stderr)
-    sys.exit(1)
+    ULTRALYTICS_BYTETRACK_AVAILABLE = True
+except ImportError:
+    BYTETracker = None
+    ULTRALYTICS_BYTETRACK_AVAILABLE = False
+
+
+class _FallbackTrack:
+    def __init__(self, track_id: int, tlbr: np.ndarray, score: float):
+        self.track_id = track_id
+        self.tlbr = tlbr
+        self.score = score
+        self.lost_frames = 0
+
+
+class FallbackIoUTracker:
+    """Pure-NumPy multi-object IoU tracker used when ultralytics/PyTorch is excluded."""
+
+    def __init__(self, args):
+        self.args = args
+        self.max_frames_lost = int(getattr(args, "track_buffer", 45))
+        self.match_thresh = float(getattr(args, "match_thresh", 0.7))
+        self.new_track_thresh = float(getattr(args, "new_track_thresh", 0.45))
+        self._next_id = 1
+        self._active_tracks = []
+        self.lost_stracks = []
+
+    @staticmethod
+    def _iou(box_a: np.ndarray, box_b: np.ndarray) -> float:
+        x1 = max(float(box_a[0]), float(box_b[0]))
+        y1 = max(float(box_a[1]), float(box_b[1]))
+        x2 = min(float(box_a[2]), float(box_b[2]))
+        y2 = min(float(box_a[3]), float(box_b[3]))
+        inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+        area_a = max(0.0, float(box_a[2] - box_a[0])) * max(0.0, float(box_a[3] - box_a[1]))
+        area_b = max(0.0, float(box_b[2] - box_b[0])) * max(0.0, float(box_b[3] - box_b[1]))
+        union = area_a + area_b - inter
+        return inter / union if union > 0.0 else 0.0
+
+    def update(self, detections: "TrackerDetections") -> np.ndarray:
+        n = len(detections)
+        det_tlbr = np.zeros((n, 4), dtype=np.float32)
+        for i in range(n):
+            cx, cy, w, h = detections.xywh[i]
+            det_tlbr[i] = [cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0]
+
+        matched_tracks = []
+        unmatched_det_indices = set(range(n))
+        candidate_pool = self._active_tracks + self.lost_stracks
+        new_lost = []
+        outputs = []
+
+        for trk in candidate_pool:
+            best_idx = -1
+            best_iou = 0.0
+            for idx in unmatched_det_indices:
+                iou = self._iou(trk.tlbr, det_tlbr[idx])
+                if iou > best_iou:
+                    best_iou = iou
+                    best_idx = idx
+            if best_idx >= 0 and best_iou >= (1.0 - self.match_thresh):
+                unmatched_det_indices.remove(best_idx)
+                trk.tlbr = det_tlbr[best_idx]
+                trk.score = float(detections.conf[best_idx])
+                trk.lost_frames = 0
+                matched_tracks.append(trk)
+                x1, y1, x2, y2 = trk.tlbr
+                outputs.append([x1, y1, x2, y2, float(trk.track_id), trk.score, float(detections.cls[best_idx]), float(best_idx)])
+            else:
+                trk.lost_frames += 1
+                if trk.lost_frames <= self.max_frames_lost:
+                    new_lost.append(trk)
+
+        for idx in sorted(unmatched_det_indices):
+            score = float(detections.conf[idx])
+            if score >= self.new_track_thresh:
+                trk = _FallbackTrack(self._next_id, det_tlbr[idx], score)
+                self._next_id += 1
+                matched_tracks.append(trk)
+                x1, y1, x2, y2 = trk.tlbr
+                outputs.append([x1, y1, x2, y2, float(trk.track_id), trk.score, float(detections.cls[idx]), float(idx)])
+
+        self._active_tracks = matched_tracks
+        self.lost_stracks = new_lost
+        return np.array(outputs, dtype=np.float32) if outputs else np.empty((0, 8), dtype=np.float32)
 
 
 class TrackerDetections:
@@ -89,7 +168,11 @@ class TrackerNode(Node):
             new_track_thresh=self.new_track_thresh,
             fuse_score=self.fuse_score
         )
-        self.tracker = BYTETracker(tracker_args)
+        if ULTRALYTICS_BYTETRACK_AVAILABLE and BYTETracker is not None:
+            self.tracker = BYTETracker(tracker_args)
+        else:
+            self.get_logger().warn("Ultralytics BYTETracker unavailable; using pure-NumPy FallbackIoUTracker.")
+            self.tracker = FallbackIoUTracker(tracker_args)
 
         # ----------------------------------------------------------------------
         # State Tracking for Logging Transitions

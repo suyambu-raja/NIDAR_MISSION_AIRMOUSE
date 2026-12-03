@@ -134,7 +134,11 @@ class FailsafeNode(Node):
         # ---------------------------------------------------------------------
         # ⚠️ TUNING REQUIRED: 15.0% threshold is a provisional placeholder.
         # Must be calibrated against real 8000mAh discharge test curves under motor load.
+        self.declare_parameter("operating_profile", "SIMULATION")
         self.declare_parameter("battery_low_threshold_pct", 15.0)
+        self.declare_parameter("battery_nominal_voltage", 22.2)
+        self.declare_parameter("battery_critical_voltage", 20.4)
+        self.declare_parameter("voltage_failsafe_enabled", True)
         self.declare_parameter("link_timeout_sec", 3.0)
         self.declare_parameter("geofence_x_min", -1.0)
         self.declare_parameter("geofence_x_max", 16.0)
@@ -147,7 +151,11 @@ class FailsafeNode(Node):
         self.declare_parameter("auto_land_on_arrival", True)
         self.declare_parameter("map_frame", "map")
 
+        self._operating_profile = str(self.get_parameter("operating_profile").value).upper()
         self._battery_threshold = float(self.get_parameter("battery_low_threshold_pct").value)
+        self._battery_nominal_v = float(self.get_parameter("battery_nominal_voltage").value)
+        self._battery_critical_v = float(self.get_parameter("battery_critical_voltage").value)
+        self._voltage_failsafe_enabled = bool(self.get_parameter("voltage_failsafe_enabled").value)
         self._link_timeout = float(self.get_parameter("link_timeout_sec").value)
         self._geofence_x_min = float(self.get_parameter("geofence_x_min").value)
         self._geofence_x_max = float(self.get_parameter("geofence_x_max").value)
@@ -177,11 +185,11 @@ class FailsafeNode(Node):
         self._current_pose: Optional[PoseStamped] = None
         self._latest_map: Optional[OccupancyGrid] = None
         self._battery_pct: float = 100.0
-        self._battery_voltage: float = 12.6
+        self._battery_voltage: float = self._battery_nominal_v
         self._last_battery_time: float = time.time()
         self._last_pose_time: float = time.time()
         self._last_heartbeat_time: float = time.time()
-        self._connected: bool = True
+        self._connected: bool = (self._operating_profile != "HARDWARE")
         self._armed: bool = False
 
         self._home_latched: bool = False
@@ -266,12 +274,13 @@ class FailsafeNode(Node):
 
     def _on_battery_status(self, msg: BatteryState) -> None:
         """Receives battery telemetry from mavros_bridge."""
-        self._battery_voltage = float(msg.voltage) if msg.voltage > 0 else 12.6
+        self._battery_voltage = float(msg.voltage) if msg.voltage > 0 else self._battery_nominal_v
         pct = float(msg.percentage)
-        if pct <= 1.0 and pct > 0.0:
-            self._battery_pct = pct * 100.0
-        else:
-            self._battery_pct = max(0.0, min(100.0, pct))
+        if pct >= 0.0:
+            if pct <= 1.0:
+                self._battery_pct = pct * 100.0
+            else:
+                self._battery_pct = max(0.0, min(100.0, pct))
 
         self._last_battery_time = time.time()
         self._last_heartbeat_time = self._last_battery_time
@@ -317,8 +326,11 @@ class FailsafeNode(Node):
         Rule 2: Telemetry/Command link timeout
         Rule 3: Geofence boundary violation
         """
-        # Rule 1: Battery Check
-        if self._battery_pct < self._battery_threshold and (now - self._last_battery_time < 10.0):
+        # Rule 1: Battery Check (percentage + optional 6S PM02 voltage check)
+        if (
+            self._battery_pct < self._battery_threshold
+            or (self._voltage_failsafe_enabled and self._battery_voltage < self._battery_critical_v)
+        ) and (now - self._last_battery_time < 10.0):
             detail = (
                 f"Battery level {self._battery_pct:.1f}% is below threshold "
                 f"{self._battery_threshold:.1f}% (Voltage: {self._battery_voltage:.2f}V)"
@@ -384,6 +396,13 @@ class FailsafeNode(Node):
                 waypoints = self._planner.plan(self._latest_map, start_pt, goal_pt)
             except Exception as exc:
                 self.get_logger().error(f"PathPlanner execution failed during failsafe: {exc}")
+
+        if self._current_pose is None and self._latest_map is None:
+            self.get_logger().error(
+                "Pose and map unavailable during failsafe; commanding immediate autonomous LAND instead of blind RTL."
+            )
+            self._command_landing()
+            return
 
         if waypoints is not None and len(waypoints) > 0:
             self._planned_waypoints = waypoints
@@ -456,13 +475,21 @@ class FailsafeNode(Node):
                 self._state = FailsafeState.HOVERING_NEAR_HOME
             return
 
-        # Check sub-waypoint progress
+        # Check sub-waypoint progress with lookahead skip so dense A* cells do not creep
         if self._planned_waypoints and self._current_waypoint_idx < len(self._planned_waypoints):
+            advanced = False
+            while self._current_waypoint_idx < len(self._planned_waypoints) - 1:
+                wx, wy = self._planned_waypoints[self._current_waypoint_idx]
+                if math.hypot(curr_x - wx, curr_y - wy) < 0.6:
+                    self._current_waypoint_idx += 1
+                    advanced = True
+                else:
+                    break
             target_x, target_y = self._planned_waypoints[self._current_waypoint_idx]
-            dist_to_wp = math.hypot(curr_x - target_x, curr_y - target_y)
-
-            if dist_to_wp < 0.6:
+            if math.hypot(curr_x - target_x, curr_y - target_y) < 0.6:
                 self._current_waypoint_idx += 1
+                advanced = True
+            if advanced:
                 self._dispatch_next_waypoint()
 
     def _command_landing(self) -> None:

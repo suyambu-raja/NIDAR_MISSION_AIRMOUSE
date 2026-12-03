@@ -1,8 +1,30 @@
 """
 Abstract Base MapProvider for NIDAR AirMouse GCS.
-Defines the Qt signal interface that all map providers (simulated, ROS 2, UDP) must implement.
+Defines the Qt signal interface when PySide6 is installed, with a headless fallback
+for Raspberry Pi 5 / ARM64 environments without desktop GUI libraries.
 """
-from PySide6.QtCore import QObject, Signal
+try:
+    from PySide6.QtCore import QObject, Signal
+    PYSIDE6_AVAILABLE = True
+except ImportError:
+    PYSIDE6_AVAILABLE = False
+
+    class Signal:  # type: ignore[no-redef]
+        def __init__(self, *args, **kwargs):
+            self._callbacks = []
+
+        def connect(self, fn):
+            self._callbacks.append(fn)
+
+        def emit(self, *args, **kwargs):
+            for fn in list(self._callbacks):
+                fn(*args, **kwargs)
+
+    class QObject:  # type: ignore[no-redef]
+        def __init__(self, parent=None):
+            pass
+
+
 from communication.message_models import MapData
 
 

@@ -27,8 +27,8 @@ class TelemetryData:
     yaw_deg: float = 0.0
     heading_deg: float = 0.0
     
-    # Power System
-    battery_voltage_v: float = 16.8  # 4S LiPo fully charged ~ 16.8V
+    # Power System (PM02 + 6S 10000mAh LiPo baseline)
+    battery_voltage_v: float = 22.2
     battery_current_a: float = 0.0
     battery_percentage: float = 100.0
     

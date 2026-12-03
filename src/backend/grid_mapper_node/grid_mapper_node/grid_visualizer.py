@@ -128,69 +128,43 @@ class GridVisualizer:
         height: int = overlay.info.height        # cells in Y (rows)
         resolution: float = overlay.info.resolution   # metres per cell
 
+        if resolution <= 0.0 or width <= 0 or height <= 0:
+            return overlay
+
         # Convert mutable bytes to list[int] so we can index-assign
         data: List[int] = list(overlay.data)
 
         # ------------------------------------------------------------------
         # Step 2: Draw vertical grid lines (every grid_box_size_m in X).
         # ------------------------------------------------------------------
-        # How many cells per grid box (e.g. 1.0m / 0.05m = 20 cells)
-        cells_per_box_x = int(self.grid_box_size_m / resolution)
-        cells_per_box_y = int(self.grid_box_size_m / resolution)
+        cells_per_box_x = max(1, int(round(self.grid_box_size_m / resolution)))
+        cells_per_box_y = max(1, int(round(self.grid_box_size_m / resolution)))
 
-        # Grid origin offset from map's cell(0,0) origin, in cells
-        # map_origin is the world position of cell(0,0); grid_origin is in world coords.
         map_ox: float = base_map.info.origin.position.x
         map_oy: float = base_map.info.origin.position.y
 
-        # Pixel offset of arena grid origin relative to map cell (0,0)
-        grid_col_offset = int((grid_origin_x - map_ox) / resolution)
-        grid_row_offset = int((grid_origin_y - map_oy) / resolution)
+        grid_col_offset = int(round((grid_origin_x - map_ox) / resolution))
+        grid_row_offset = int(round((grid_origin_y - map_oy) / resolution))
 
-        # Draw vertical lines at col = grid_col_offset + n*cells_per_box_x
-        col = grid_col_offset
-        while 0 <= col < width:
-            # Draw a full vertical stripe (all rows at this column)
+        # Draw vertical lines across full map width regardless of origin sign/offset
+        col = grid_col_offset % cells_per_box_x
+        while col < width:
             for row in range(height):
                 idx = row * width + col
-                if 0 <= idx < len(data):
-                    # Only draw on FREE cells — don't overwrite walls
-                    if data[idx] == 0:
-                        data[idx] = CELL_GRID_LINE
+                if 0 <= idx < len(data) and data[idx] == 0:
+                    data[idx] = CELL_GRID_LINE
             col += cells_per_box_x
-
-        # Also draw lines going backward from origin (negative direction)
-        col = grid_col_offset - cells_per_box_x
-        while col >= 0:
-            for row in range(height):
-                idx = row * width + col
-                if 0 <= idx < len(data):
-                    if data[idx] == 0:
-                        data[idx] = CELL_GRID_LINE
-            col -= cells_per_box_x
 
         # ------------------------------------------------------------------
         # Step 3: Draw horizontal grid lines (every grid_box_size_m in Y).
         # ------------------------------------------------------------------
-        row = grid_row_offset
-        while 0 <= row < height:
-            # Draw a full horizontal stripe (all columns at this row)
+        row = grid_row_offset % cells_per_box_y
+        while row < height:
             for col_i in range(width):
                 idx = row * width + col_i
-                if 0 <= idx < len(data):
-                    if data[idx] == 0:
-                        data[idx] = CELL_GRID_LINE
+                if 0 <= idx < len(data) and data[idx] == 0:
+                    data[idx] = CELL_GRID_LINE
             row += cells_per_box_y
-
-        # Also draw lines backward from origin
-        row = grid_row_offset - cells_per_box_y
-        while row >= 0:
-            for col_i in range(width):
-                idx = row * width + col_i
-                if 0 <= idx < len(data):
-                    if data[idx] == 0:
-                        data[idx] = CELL_GRID_LINE
-            row -= cells_per_box_y
 
         # ------------------------------------------------------------------
         # Step 4: Mark each confirmed survivor location with CELL_SURVIVOR.
@@ -245,7 +219,8 @@ class GridVisualizer:
         overlay.info.resolution = base_map.info.resolution
         overlay.info.width = base_map.info.width
         overlay.info.height = base_map.info.height
-        overlay.info.map_load_time = base_map.info.map_load_time
+        if hasattr(base_map.info, "map_load_time"):
+            overlay.info.map_load_time = base_map.info.map_load_time
 
         # Copy origin pose
         overlay.info.origin.position.x = base_map.info.origin.position.x

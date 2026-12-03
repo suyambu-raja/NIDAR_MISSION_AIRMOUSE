@@ -32,6 +32,8 @@ Running with mock hardware
 
 import json
 import math
+import os
+import time
 
 import rclpy
 from rclpy.node import Node
@@ -129,21 +131,49 @@ class ExplorationNode(Node):
         super().__init__("exploration_node")
 
         # ------------------------------------------------------------------ #
+        # Parameters                                                          #
+        # ------------------------------------------------------------------ #
+        self.declare_parameter("operating_profile", os.environ.get("NIDAR_PROFILE", "SIMULATION"))
+        self.declare_parameter("max_linear_speed", 0.8)
+        self.declare_parameter("max_yaw_rate", 1.0)
+        self.declare_parameter("control_mode", "position")  # "position" | "velocity"
+        self.declare_parameter("pose_timeout_sec", 3.0)
+        self.declare_parameter("map_timeout_sec", 5.0)
+        self.declare_parameter("battery_critical_pct", 15.0)
+
+        self._operating_profile = str(self.get_parameter("operating_profile").value).upper()
+        self._max_linear_speed = float(self.get_parameter("max_linear_speed").value)
+        self._max_yaw_rate = float(self.get_parameter("max_yaw_rate").value)
+        self._control_mode = str(self.get_parameter("control_mode").value).lower()
+        self._pose_timeout_sec = float(self.get_parameter("pose_timeout_sec").value)
+        self._map_timeout_sec = float(self.get_parameter("map_timeout_sec").value)
+        batt_crit = float(self.get_parameter("battery_critical_pct").value)
+
+        # ------------------------------------------------------------------ #
         # Utility class instances                                             #
         # ------------------------------------------------------------------ #
         self._detector = FrontierDetector()
         self._grouper  = FrontierGrouper()
         self._selector = FrontierSelector()
         self._planner  = PathPlanner()
-        self._battery  = BatteryMonitor()
-        self._dwa      = DWALocalPlanner()
+        self._battery  = BatteryMonitor(normal_threshold=25.0, low_threshold=batt_crit)
+        self._dwa      = DWALocalPlanner(
+            max_speed=self._max_linear_speed,
+            max_yaw_rate=self._max_yaw_rate,
+        )
 
         # ------------------------------------------------------------------ #
         # State                                                               #
         # ------------------------------------------------------------------ #
         self._latest_map:   OccupancyGrid | None = None
         self._latest_pose:  PoseStamped   | None = None
+        self._last_map_time: float = 0.0
+        self._last_pose_time: float = 0.0
+        self._prev_pose_xyyaw: tuple | None = None
+        self._est_vel: tuple = (0.0, 0.0)
         self._survivor_count: int = 0
+        self._failsafe_triggered: bool = False
+        self._mission_paused_or_halted: bool = False
 
         # Track current goal to detect arrival
         self._current_goal: tuple | None = None
@@ -171,6 +201,12 @@ class ExplorationNode(Node):
         self.create_subscription(BatteryState, "/battery_status",
                                  self._battery_cb, BATTERY_QOS)
 
+        self.create_subscription(String, "/failsafe/status",
+                                 self._failsafe_status_cb, OUTPUT_QOS)
+
+        self.create_subscription(String, "/mission_manager/state",
+                                 self._mission_state_cb, OUTPUT_QOS)
+
         # ------------------------------------------------------------------ #
         # Publishers                                                          #
         # ------------------------------------------------------------------ #
@@ -196,15 +232,46 @@ class ExplorationNode(Node):
     def _map_cb(self, msg: OccupancyGrid) -> None:
         """Store the latest OccupancyGrid from /map."""
         self._latest_map = msg
-        self.get_logger().debug(
-            f"Map received: {msg.info.width}x{msg.info.height} cells, "
-            f"origin=({msg.info.origin.position.x:.2f}, "
-            f"{msg.info.origin.position.y:.2f})"
-        )
+        self._last_map_time = time.monotonic()
 
     def _pose_cb(self, msg: PoseStamped) -> None:
-        """Store the latest drone pose from /drone_pose."""
+        """Store latest /drone_pose and estimate velocity for DWA dynamic window."""
+        now = time.monotonic()
+        px = float(msg.pose.position.x)
+        py = float(msg.pose.position.y)
+        ori = msg.pose.orientation
+        siny = 2.0 * (ori.w * ori.z + ori.x * ori.y)
+        cosy = 1.0 - 2.0 * (ori.y * ori.y + ori.z * ori.z)
+        yaw = math.atan2(siny, cosy)
+
+        if self._prev_pose_xyyaw is not None and self._last_pose_time > 0.0:
+            dt = now - self._last_pose_time
+            if 0.01 <= dt <= 2.0:
+                vx = (px - self._prev_pose_xyyaw[0]) / dt
+                vy = (py - self._prev_pose_xyyaw[1]) / dt
+                v = min(self._max_linear_speed, math.hypot(vx, vy))
+                dyaw = (yaw - self._prev_pose_xyyaw[2] + math.pi) % (2.0 * math.pi) - math.pi
+                omega = max(-self._max_yaw_rate, min(self._max_yaw_rate, dyaw / dt))
+                self._est_vel = (v, omega)
+
+        self._prev_pose_xyyaw = (px, py, yaw)
+        self._last_pose_time = now
         self._latest_pose = msg
+
+    def _failsafe_status_cb(self, msg: String) -> None:
+        try:
+            data = json.loads(msg.data)
+            self._failsafe_triggered = bool(data.get("triggered", False))
+        except Exception:
+            pass
+
+    def _mission_state_cb(self, msg: String) -> None:
+        try:
+            data = json.loads(msg.data)
+            state = str(data.get("state", "")).upper()
+            self._mission_paused_or_halted = state in ("PAUSED", "ABORTED", "FAILSAFE", "EMERGENCY_LANDING", "MISSION_COMPLETE")
+        except Exception:
+            pass
 
     def _survivors_cb(self, msg: SurvivorGridArray) -> None:
         """Update survivor count from /survivor_grid_locations."""
@@ -224,8 +291,11 @@ class ExplorationNode(Node):
             )
 
     def _battery_cb(self, msg: BatteryState) -> None:
-        """Update battery monitor. BatteryState.percentage is 0.0–1.0."""
-        pct = msg.percentage * 100.0  # convert to 0–100 scale
+        """Update battery monitor supporting [0,1] and [0,100] scales while ignoring -1 unknown."""
+        raw_pct = float(msg.percentage)
+        if raw_pct < 0.0:
+            return
+        pct = raw_pct * 100.0 if (0.0 < raw_pct <= 1.0) else max(0.0, min(100.0, raw_pct))
         strategy = self._battery.update(pct)
 
         if strategy == Strategy.EXIT and not self._mission_done:
@@ -256,14 +326,26 @@ class ExplorationNode(Node):
         # Always publish status so the GCS dashboard has a heartbeat
         # (even if we can't plan a path yet)
 
-        # ------------------------------------------------------------------
-        # Guard: wait for first map and pose
-        # ------------------------------------------------------------------
-        if self._latest_map is None:
+        # Guard: halt exploration if failsafe active or mission halted/paused
+        if self._failsafe_triggered or self._mission_paused_or_halted:
+            self._publish_stop_cmd()
+            self._publish_status(
+                "failsafe_yield" if self._failsafe_triggered else "paused_or_halted",
+                self._survivor_count,
+                0,
+                coverage_pct=self._estimate_coverage(self._latest_map) if self._latest_map is not None else 0.0,
+            )
+            return
+
+        # Guard: wait for fresh map and pose (staleness blocks blind flight)
+        now_m = time.monotonic()
+        if self._latest_map is None or (self._last_map_time > 0.0 and (now_m - self._last_map_time) > self._map_timeout_sec):
+            self._publish_stop_cmd()
             self._publish_status("waiting_for_map", 0, 0)
             return
 
-        if self._latest_pose is None:
+        if self._latest_pose is None or (self._last_pose_time > 0.0 and (now_m - self._last_pose_time) > self._pose_timeout_sec):
+            self._publish_stop_cmd()
             self._publish_status("waiting_for_pose", 0, 0)
             return
 
@@ -411,10 +493,14 @@ class ExplorationNode(Node):
                                  len(groups))
             return
 
-        # ------------------------------------------------------------------
-        # Step 6: Publish outputs
-        # ------------------------------------------------------------------
-        self._publish_goal(goal_x, goal_y, label="EXPLORE")
+        # Follow intermediate A* lookahead (~1.0m ahead on collision-free path) instead of flying blind through walls
+        lookahead_x, lookahead_y = waypoints[-1]
+        for wx, wy in waypoints:
+            if math.hypot(wx - drone_x, wy - drone_y) >= 0.8:
+                lookahead_x, lookahead_y = wx, wy
+                break
+
+        self._publish_goal(lookahead_x, lookahead_y, label="EXPLORE")
         self._publish_path(waypoints)
         self._goals_published += 1
 
@@ -434,11 +520,14 @@ class ExplorationNode(Node):
     # Publisher helpers
     # =========================================================================
 
+    def _publish_stop_cmd(self) -> None:
+        stop = Twist()
+        self._cmd_vel_pub.publish(stop)
+
     def _publish_goal(self, x: float, y: float, label: str = "") -> None:
         """
-        Publish a PoseStamped on /goal_pose.
-
-        The drone's yaw is set to face the goal direction from the current pose.
+        Publishes navigation setpoint using active control_mode ('position' or 'velocity')
+        without sending competing position + velocity MAVLink setpoints simultaneously.
         """
         msg = PoseStamped()
         msg.header.stamp    = self.get_clock().now().to_msg()
@@ -447,7 +536,6 @@ class ExplorationNode(Node):
         msg.pose.position.y = y
         msg.pose.position.z = 0.0
 
-        # Compute yaw so drone faces the goal
         if self._latest_pose is not None:
             dx = x - self._latest_pose.pose.position.x
             dy = y - self._latest_pose.pose.position.y
@@ -455,18 +543,11 @@ class ExplorationNode(Node):
         else:
             yaw = 0.0
 
-        # Convert yaw → quaternion (roll=0, pitch=0)
         msg.pose.orientation.z = math.sin(yaw / 2.0)
         msg.pose.orientation.w = math.cos(yaw / 2.0)
-
-        self._goal_pub.publish(msg)
         self._current_goal = (x, y)
-        self.get_logger().debug(
-            f"[{label}] Published /goal_pose: ({x:.2f}, {y:.2f})"
-        )
 
-        # Compute and publish local collision-free velocity via DWA
-        if self._latest_pose is not None and self._latest_map is not None:
+        if self._control_mode == "velocity" and self._latest_pose is not None and self._latest_map is not None:
             px = float(self._latest_pose.pose.position.x)
             py = float(self._latest_pose.pose.position.y)
             ori = self._latest_pose.pose.orientation
@@ -474,13 +555,18 @@ class ExplorationNode(Node):
             cosy = 1.0 - 2.0 * (ori.y * ori.y + ori.z * ori.z)
             drone_yaw = math.atan2(siny, cosy)
 
-            v, omega, brake, clearance = self._dwa.compute_velocity_command(
-                (px, py, drone_yaw), (0.0, 0.0), (x, y), self._latest_map
+            v, omega, brake, _ = self._dwa.compute_velocity_command(
+                (px, py, drone_yaw), self._est_vel, (x, y), self._latest_map
             )
             twist_msg = Twist()
-            twist_msg.linear.x = float(v)
-            twist_msg.angular.z = float(omega)
+            twist_msg.linear.x = 0.0 if brake else float(v)
+            twist_msg.angular.z = 0.0 if brake else float(omega)
             self._cmd_vel_pub.publish(twist_msg)
+        else:
+            self._goal_pub.publish(msg)
+            self.get_logger().debug(
+                f"[{label}] Published /goal_pose: ({x:.2f}, {y:.2f})"
+            )
 
 
     def _publish_path(self, waypoints) -> None:

@@ -73,23 +73,30 @@ class DWALocalPlanner:
         vs = [
             max(self.min_speed, v - self.max_accel * self.sim_dt),
             min(self.max_speed, v + self.max_accel * self.sim_dt),
-            -self.max_yaw_rate,
-            self.max_yaw_rate,
+            max(-self.max_yaw_rate, omega - self.max_dyaw_rate * self.sim_dt),
+            min(self.max_yaw_rate, omega + self.max_dyaw_rate * self.sim_dt),
         ]
 
         # Extract local obstacles around current drone position for fast spatial evaluation
         obstacles = self._extract_nearby_obstacles(occupancy_map, (x, y), search_radius=3.0)
 
-        # Check immediate obstacle proximity for emergency braking
+        # Check immediate obstacle proximity (omnidirectional contact + forward emergency wedge)
+        # Prevents corridor lockups when side walls sit slightly < emergency_brake_dist while > drone_radius.
         immediate_min_dist = float('inf')
+        forward_min_dist = float('inf')
         for ox, oy in obstacles:
-            d = math.hypot(ox - x, oy - y)
+            dx_o = ox - x
+            dy_o = oy - y
+            d = math.hypot(dx_o, dy_o)
             if d < immediate_min_dist:
                 immediate_min_dist = d
+            rel_ang = abs(self._normalize_angle(math.atan2(dy_o, dx_o) - yaw))
+            if rel_ang <= (math.pi / 4.0) and d < forward_min_dist:
+                forward_min_dist = d
 
-        if immediate_min_dist < self.emergency_brake_dist:
+        if immediate_min_dist <= self.drone_radius or forward_min_dist < self.emergency_brake_dist:
             # Active emergency brake
-            return 0.0, 0.0, True, immediate_min_dist
+            return 0.0, 0.0, True, min(immediate_min_dist, forward_min_dist)
 
         best_score = -float('inf')
         best_v = 0.0
@@ -191,6 +198,9 @@ class DWALocalPlanner:
         w = map_msg.info.width
         h = map_msg.info.height
         res = map_msg.info.resolution
+        data = map_msg.data
+        if res <= 0.0 or w <= 0 or h <= 0 or len(data) != w * h:
+            return []
         ox = map_msg.info.origin.position.x
         oy = map_msg.info.origin.position.y
 

@@ -20,7 +20,7 @@ except ImportError:
 
 class DualSimulatedVideoGenerator:
     """
-    Renders distinct RGB (OAK-D) and Thermal (FLIR Lepton) camera streams
+    Renders distinct RGB (OAK-D) and Thermal (MLX90640 32x24) camera streams
     and compresses them to Base64 JPEGs for high-speed WebSocket delivery.
     """
 
@@ -107,7 +107,7 @@ class DualSimulatedVideoGenerator:
         return base64.b64encode(buffer).decode('utf-8')
 
     def render_thermal_frame(self) -> str:
-        """Renders FLIR Lepton thermal heat signature simulation view."""
+        """Renders simulated MLX90640 32x24 interpolated thermal heatmap view."""
         W, H = self.width, self.height
         gray = np.full((H, W), 45, dtype=np.uint8)
 
@@ -135,14 +135,16 @@ class DualSimulatedVideoGenerator:
             cv2.ellipse(gray, (tcx, tcy), (20, 40), 0, 0, 360, 235, -1)
             cv2.ellipse(gray, (tcx, tcy - 20), (12, 12), 0, 0, 360, 255, -1)
 
-        # Apply FLIR thermal colormap (INFERNO)
-        thermal_bgr = cv2.applyColorMap(gray, cv2.COLORMAP_INFERNO)
+        # Apply MLX90640 thermal colormap (INFERNO) after simulating 32x24 sensor grid
+        mlx_grid = cv2.resize(gray, (32, 24), interpolation=cv2.INTER_AREA)
+        upscaled = cv2.resize(mlx_grid, (W, H), interpolation=cv2.INTER_CUBIC)
+        thermal_bgr = cv2.applyColorMap(upscaled, cv2.COLORMAP_INFERNO)
 
         if self._active_target_in_view:
             cv2.rectangle(thermal_bgr, (bx1, by1), (bx2, by2), (255, 255, 0), 1)
             cv2.putText(
                 thermal_bgr,
-                f"THERMAL HIT: {self._active_target_in_view['id']}",
+                f"HEAT CANDIDATE: {self._active_target_in_view['id']}",
                 (bx1, by1 - 6),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.38,
@@ -151,7 +153,7 @@ class DualSimulatedVideoGenerator:
             )
 
         # Watermark
-        cv2.putText(thermal_bgr, "FLIR THERMAL [SIMULATED]", (10, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 200, 0), 1)
+        cv2.putText(thermal_bgr, "MLX90640 THERMAL [SIMULATED]", (10, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 200, 0), 1)
         cv2.putText(
             thermal_bgr,
             f"TEMP RANGE: 24.2C - 36.8C",

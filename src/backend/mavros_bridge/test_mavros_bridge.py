@@ -219,6 +219,23 @@ class TestMavrosBridgeNode(unittest.TestCase):
         self.assertAlmostEqual(data["battery_pct"], 78.4)
         self.assertEqual(data["position"], [2.1, 4.5, 2.5])
 
+    def test_hardware_profile_and_6s_pm02_baseline(self):
+        """Verify 6S PM02 defaults and that HARDWARE profile rejects simulated service fallback."""
+        self.assertEqual(self.node._power_module, "PM02")
+        self.assertEqual(self.node._esc_model, "T-Motor F55A Pro III 4-in-1")
+        self.assertEqual(self.node._battery_cells, 6)
+        self.assertEqual(self.node._battery_capacity_mah, 10000)
+        self.assertAlmostEqual(self.node._battery_nominal_v, 22.2)
+
+        self.node._operating_profile = "HARDWARE"
+        self.node._cli_arming = None
+        req = SetBool.Request()
+        req.data = True
+        resp = SetBool.Response()
+        out = self.node._handle_arm_service(req, resp)
+        self.assertFalse(out.success)
+        self.assertIn("DISCONNECTED", out.message)
+
 
 if __name__ == "__main__":
     unittest.main()

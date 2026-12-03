@@ -17,9 +17,10 @@ class GCSTelemetryView {
     this.climbRate = 0.0;
     this.armed = false;
     this.flightMode = "DISARMED";
-    this.batteryV = 16.6;
+    this.batteryV = 22.2;
     this.batteryPct = 100.0;
     this.elapsedTime = "00:00:00";
+    this.operatingProfile = "SIMULATION";
 
     this._initCanvas();
     this.drawAttitude();
@@ -78,11 +79,17 @@ class GCSTelemetryView {
       modeBadge.style.color = this.armed ? "#2ecc71" : "#e74c3c";
     }
 
-    // Battery bar in Gauges Tab
+    // Battery bar in Gauges Tab & PreFlight PM02 tag
     const battFill = document.getElementById("battery-bar-fill");
     const battReadout = document.getElementById("battery-dial-readout");
     if (battFill) battFill.style.width = `${Math.min(100, Math.max(0, this.batteryPct))}%`;
     if (battReadout) battReadout.textContent = `${this.batteryV.toFixed(1)}V`;
+    const battHealthEl = document.getElementById("health-battery");
+    if (battHealthEl) {
+      const prefix = this.operatingProfile === "SIMULATION" ? "SIM " : "";
+      battHealthEl.textContent = `${prefix}${this.batteryV.toFixed(1)}V (${Math.round(this.batteryPct)}%)`;
+      battHealthEl.className = this.batteryV < 20.4 && this.batteryV > 5.0 ? "tag-crit" : (this.operatingProfile === "SIMULATION" ? "tag-sim" : "tag-ok");
+    }
 
     // Compass needle in Gauges Tab
     const compassNeedle = document.getElementById("compass-needle");
@@ -102,6 +109,117 @@ class GCSTelemetryView {
 
   updateFailsafe(fs) {
     // Handled in app.js
+  }
+
+  _applyStatusTag(id, statusVal) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const s = String(statusVal || "UNVERIFIED").toUpperCase();
+    el.textContent = s;
+    if (s === "HEALTHY" || s === "CONNECTED" || s === "LIVE" || s === "ACTIVE") {
+      el.className = "tag-ok";
+    } else if (s === "SIMULATED" || s === "RUNNING") {
+      el.className = "tag-sim";
+    } else if (s === "UNVERIFIED" || s === "UNCONFIRMED") {
+      el.className = "tag-unverified";
+    } else if (s === "DISCONNECTED" || s === "NO_SIGNAL" || s === "DISABLED" || s === "CRITICAL") {
+      el.className = "tag-disconnected";
+    } else {
+      el.className = "tag-pending";
+    }
+  }
+
+  updateSystemHealth(health) {
+    if (!health) return;
+    const profile = String(health.profile || "SIMULATION").toUpperCase();
+    this.operatingProfile = profile;
+    const hwAvail = Boolean(health.hardware_available);
+
+    const modeBadge = document.getElementById("profile-mode-badge");
+    if (modeBadge) {
+      if (profile === "SIMULATION") {
+        modeBadge.textContent = "SIMULATION";
+        modeBadge.className = "mp-mode-pill mode-sim";
+      } else if (hwAvail) {
+        modeBadge.textContent = "HARDWARE LIVE";
+        modeBadge.className = "mp-mode-pill mode-hw";
+      } else {
+        modeBadge.textContent = "HARDWARE (NO LINK)";
+        modeBadge.className = "mp-mode-pill mode-hw-disconnected";
+      }
+    }
+
+    const banner = document.getElementById("preflight-overall-status");
+    if (banner) {
+      if (profile === "SIMULATION") {
+        banner.textContent = "🎮 SIMULATION PROFILE ACTIVE — VIRTUAL SENSORS & RF";
+        banner.style.borderColor = "#f59e0b";
+        banner.style.color = "#facc15";
+      } else if (hwAvail) {
+        banner.textContent = "✅ HARDWARE PROFILE CONNECTED — VERIFY UNCONFIRMED SENSORS";
+        banner.style.borderColor = "#2ecc71";
+        banner.style.color = "#39e75f";
+      } else {
+        banner.textContent = "⛔ HARDWARE PROFILE: PIXHAWK 6C / SiK RF DISCONNECTED — CONTROLS LOCKED";
+        banner.style.borderColor = "#ef4444";
+        banner.style.color = "#fca5a5";
+      }
+    }
+
+    this._applyStatusTag("health-hailo", health.ai_accelerator_status);
+    this._applyStatusTag("health-mlx90640", health.thermal_array_status || health.thermal_camera_status);
+    this._applyStatusTag("health-pixhawk", health.flight_controller_status);
+    this._applyStatusTag("health-imu", health.flight_controller_status === "CONNECTED" ? "CALIBRATED" : health.flight_controller_status);
+
+    const opt = health.optional_sensors || {};
+    this._applyStatusTag("health-lidar", opt.lidar || health.lidar_status);
+    this._applyStatusTag("health-rgb", opt.rgb_camera || health.rgb_camera_status);
+    this._applyStatusTag("health-stereo", opt.stereo_camera || health.stereo_camera_status);
+    this._applyStatusTag("health-flow", opt.optical_flow || health.optical_flow_status);
+    this._applyStatusTag("health-range", opt.downward_rangefinder || health.rangefinder_status);
+
+    // Never display simulated hardware readings when HARDWARE mode is disconnected
+    if (profile === "HARDWARE" && !hwAvail) {
+      const battText = document.getElementById("battery-text");
+      const battDial = document.getElementById("battery-dial-readout");
+      const battFill = document.getElementById("battery-bar-fill");
+      const battHealth = document.getElementById("health-battery");
+      if (battText) battText.textContent = "--% (--.-V)";
+      if (battDial) battDial.textContent = "--.-V";
+      if (battFill) battFill.style.width = "0%";
+      if (battHealth) {
+        battHealth.textContent = "DISCONNECTED";
+        battHealth.className = "tag-disconnected";
+      }
+    }
+  }
+
+  updateResourceStatus(res) {
+    if (!res) return;
+    const cpu = res.cpu_pct !== undefined ? `${Number(res.cpu_pct).toFixed(0)}%` : "--%";
+    const ram = res.ram_pct !== undefined ? `${Number(res.ram_pct).toFixed(0)}%` : "--%";
+    const ramMb = res.ram_used_mb ? `${Math.round(res.ram_used_mb)}/${Math.round(res.ram_total_mb || 0)}MB` : "";
+    const temp = res.temperature_c !== null && res.temperature_c !== undefined ? `${Number(res.temperature_c).toFixed(1)}°C` : "N/A";
+    const status = String(res.status || "NOMINAL").toUpperCase();
+
+    const rpiTag = document.getElementById("health-rpi5");
+    if (rpiTag) {
+      const platform = res.is_raspberry_pi ? "RPi 5" : (res.platform || "HOST");
+      rpiTag.textContent = `${platform}: ${status}`;
+      rpiTag.className = status === "CRITICAL" ? "tag-crit" : (status === "WARNING" ? "tag-unverified" : "tag-ok");
+    }
+    const cpuEl = document.getElementById("hw-cpu-pct");
+    const ramEl = document.getElementById("hw-ram-pct");
+    const tempEl = document.getElementById("hw-cpu-temp");
+    if (cpuEl) cpuEl.textContent = cpu;
+    if (ramEl) ramEl.textContent = ramMb ? `${ram} (${ramMb})` : ram;
+    if (tempEl) tempEl.textContent = temp;
+
+    const footerEl = document.getElementById("footer-resource-badge");
+    if (footerEl) {
+      footerEl.textContent = `${cpu} / ${ram}`;
+      footerEl.style.color = status === "CRITICAL" ? "#ef4444" : (status === "WARNING" ? "#facc15" : "#38bdf8");
+    }
   }
 
   updateAutonomy(auto) {

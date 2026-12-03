@@ -4,4 +4,6 @@
 #
 # Re-export main so `from slam_node import main` works from setup.py's
 # console_scripts entry point.
-from slam_node.slam_node import main  # noqa: F401
+def main(args=None):
+    from slam_node.slam_node import main as _main
+    return _main(args)

@@ -35,6 +35,10 @@ class Detection:
     bbox: Tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)  # [x_min, y_min, w, h]
     track_id: int = -1   # Tracker-assigned ID (-1 if untracked)
     depth: float = 0.0   # Depth distance in metres (from OAK-D stereo)
+    uncertainty: float = 0.0        # Explicit measurement uncertainty (0.0–1.0)
+    candidate_only: bool = False    # True for uncorroborated heat candidates
+    sensor_model: str = ""          # Source sensor identifier (e.g. "MLX90640")
+    sensor_verified: bool = True    # False when hardware accuracy is unverified
 
 
 @dataclass
@@ -119,13 +123,13 @@ class SpatialAligner:
             (world_x, world_y) position in map frame
         """
         # Calculate horizontal angle offset from image center
-        # Positive = right of center, negative = left
+        # Positive pixel_offset = right of center -> clockwise (-yaw in ENU)
         pixel_offset = bbox_center_x - (image_width / 2.0)
         angle_per_pixel = hfov / image_width
         bearing_offset = pixel_offset * angle_per_pixel
 
-        # Total bearing from drone heading
-        bearing = drone_yaw + bearing_offset
+        # Total bearing from drone heading (ENU CCW+)
+        bearing = drone_yaw - bearing_offset
 
         # Project depth along bearing to get world offset
         dx = depth * math.cos(bearing)

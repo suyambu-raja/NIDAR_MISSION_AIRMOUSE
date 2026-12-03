@@ -1,0 +1,10 @@
+# Optional NVIDIA / Jetson / CUDA / PyTorch ML Dependencies
+# NOT required for Raspberry Pi 5 (8GB) + AI HAT+ (Hailo-8L) production profile.
+# Install only on x86_64 GPU workstations or legacy Jetson development units.
+
+nvidia-ml-py>=12.535.0
+torch>=2.2.0
+torchvision>=0.17.0
+ultralytics>=8.0.0
+ultralytics-thop>=2.0.0
+
