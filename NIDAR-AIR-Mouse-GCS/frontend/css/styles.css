@@ -1394,7 +1394,7 @@ html, body {
   font-weight: 700;
   font-size: 10px;
 }
-.tag-disconnected, .tag-crit {
+.tag-disconnected, .tag-crit, .tag-error {
   background: #450a0a;
   color: #fca5a5;
   padding: 2px 6px;
@@ -1402,3 +1402,465 @@ html, body {
   font-weight: 700;
   font-size: 10px;
 }
+.tag-stale, .tag-degraded {
+  background: #431407;
+  color: #fdba74;
+  border: 1px solid #ea580c;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-weight: 700;
+  font-size: 10px;
+}
+.hw-detail-strip {
+  font-family: var(--font-mono);
+  color: #94a3b8;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-bottom: 1px dashed #1e293b;
+}
+
+/* Mission History & Export Tab (DATA View) */
+.history-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.history-filter-input {
+  flex: 1 1 120px;
+  min-width: 100px;
+  background: #141414;
+  color: #e5e7eb;
+  border: 1px solid #333;
+  border-radius: 2px;
+  padding: 3px 6px;
+  font-size: 11px;
+}
+.history-filter-select {
+  background: #141414;
+  color: #e5e7eb;
+  border: 1px solid #333;
+  border-radius: 2px;
+  padding: 3px 4px;
+  font-size: 10.5px;
+}
+.history-state-banner {
+  font-size: 11px;
+  padding: 5px 8px;
+  border-radius: 2px;
+  margin-bottom: 6px;
+}
+.history-state-hidden { display: none; }
+.history-state-loading { background: #1e293b; color: #93c5fd; border: 1px solid #334155; }
+.history-state-empty { background: #18181b; color: #a1a1aa; border: 1px solid #27272a; }
+.history-state-error { background: #450a0a; color: #fca5a5; border: 1px solid #7f1d1d; }
+.history-table-wrap {
+  flex: 1 1 140px;
+  overflow: auto;
+  border: 1px solid #27272a;
+  background: #0a0a0a;
+}
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+}
+.history-table th, .history-table td {
+  padding: 4px 5px;
+  border-bottom: 1px solid #1f2937;
+  text-align: left;
+  white-space: nowrap;
+}
+.history-table th {
+  background: #161616;
+  color: #9ca3af;
+  position: sticky;
+  top: 0;
+}
+.history-table tbody tr { cursor: pointer; }
+.history-table tbody tr:hover { background: #182230; }
+.history-row-selected { background: #1e3a5f !important; }
+.history-id-cell { font-family: var(--font-mono); color: #60a5fa; }
+.history-badge-sim { background: #3b2f0b; color: #facc15; padding: 1px 4px; border-radius: 2px; font-weight: 700; font-size: 9.5px; }
+.history-badge-hw { background: #14532d; color: #86efac; padding: 1px 4px; border-radius: 2px; font-weight: 700; font-size: 9.5px; }
+.history-status-complete { color: #4ade80; font-weight: 700; }
+.history-status-warn { color: #f87171; font-weight: 700; }
+.history-status-active { color: #facc15; font-weight: 700; }
+.history-actions-cell { display: flex; gap: 3px; }
+.history-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 5px 0;
+  font-size: 10.5px;
+  color: #9ca3af;
+}
+.history-detail-panel {
+  border: 1px solid #334155;
+  background: #0f172a;
+  padding: 6px;
+  border-radius: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.history-detail-panel.hidden { display: none; }
+.history-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-weight: 700;
+  font-size: 11px;
+  color: #e2e8f0;
+  margin-bottom: 5px;
+}
+.history-detail-exports { display: flex; gap: 3px; }
+.history-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 8px;
+  font-size: 10.5px;
+  margin-bottom: 6px;
+}
+.history-kv-label { color: #94a3b8; }
+.history-subhead { font-size: 10.5px; font-weight: 700; color: #93c5fd; margin: 4px 0 2px; }
+.history-subbox {
+  background: #090d16;
+  border: 1px solid #1e293b;
+  padding: 4px;
+  max-height: 75px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+.history-subrow { padding: 1px 0; border-bottom: 1px solid #111827; color: #cbd5e1; }
+.history-empty-note { color: #64748b; font-style: italic; }
+.survivor-card-unconfirmed {
+  border-color: #d97706 !important;
+  background: rgba(120, 53, 15, 0.25) !important;
+}
+.surv-status-UNCONFIRMED, .surv-status-DETECTED, .surv-status-VERIFYING {
+  background: #422006;
+  color: #fde68a;
+  border: 1px solid #d97706;
+}
+.surv-status-TRACKING, .surv-status-REACQUIRED {
+  background: #064e3b;
+  color: #6ee7b7;
+  border: 1px solid #10b981;
+}
+.surv-status-LOST {
+  background: #1f2937;
+  color: #9ca3af;
+  border: 1px solid #6b7280;
+}
+
+/* Task 23: Indoor Mission Planner Overlays & CONFIG Status Bar */
+.plan-top-right-status {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  max-width: 390px;
+  background: rgba(10, 15, 24, 0.90);
+  border: 1px solid #334155;
+  border-radius: 3px;
+  padding: 6px 8px;
+  z-index: 12;
+  pointer-events: none;
+}
+.plan-status-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.plan-frame-chip {
+  background: #1e293b;
+  color: #93c5fd;
+  border: 1px solid #3b82f6;
+  padding: 1px 6px;
+  border-radius: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+.plan-validation-summary {
+  font-size: 10.5px;
+  color: #cbd5e1;
+  line-height: 1.3;
+}
+.plan-badge-clean {
+  background: #14532d;
+  color: #86efac;
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 9.5px;
+  font-weight: 700;
+  margin-left: 6px;
+}
+.plan-badge-dirty {
+  background: #422006;
+  color: #fde68a;
+  border: 1px solid #d97706;
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 9.5px;
+  font-weight: 700;
+  margin-left: 6px;
+}
+.plan-map-legend {
+  position: absolute;
+  bottom: 200px;
+  left: 10px;
+  background: rgba(10, 15, 24, 0.88);
+  border: 1px solid #334155;
+  border-radius: 2px;
+  padding: 4px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 10px;
+  color: #cbd5e1;
+  z-index: 11;
+  pointer-events: none;
+}
+.legend-item { display: inline-flex; align-items: center; gap: 4px; }
+.legend-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid #475569; }
+.swatch-free { background: rgba(16, 185, 129, 0.35); border-color: #10b981; }
+.swatch-occupied { background: rgba(239, 68, 68, 0.78); border-color: #f87171; }
+.swatch-unknown { background: #0b1320; border-color: #334155; }
+.swatch-path { background: #ffffff; }
+.swatch-invalid { background: #dc2626; border-radius: 50%; }
+
+.plan-wp-table tr.invalid-wp-row {
+  background: rgba(127, 29, 29, 0.45) !important;
+  outline: 1px solid #ef4444;
+}
+.plan-wp-table tr.unverified-wp-row {
+  background: rgba(120, 53, 15, 0.25);
+}
+.plan-tool-btn.active-tool {
+  background: #0284c7 !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+}
+
+.config-status-bar {
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 3px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+.config-status-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.config-hw-summary {
+  font-size: 11px;
+  color: #93c5fd;
+  font-family: var(--font-mono);
+}
+.config-validation-msg {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+.config-validation-msg.msg-error {
+  color: #fca5a5;
+  font-weight: 600;
+}
+.config-validation-msg.msg-ok {
+  color: #86efac;
+}
+.param-row-dirty {
+  background: rgba(14, 116, 144, 0.22);
+}
+
+/* Task 24: Calibration Header, PreFlight Readiness & Failsafe Panels */
+.preflight-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px 6px;
+  background: #0b1220;
+  border: 1px solid #1e293b;
+  border-radius: 2px;
+  margin-bottom: 6px;
+}
+.preflight-checks-box, .failsafe-status-panel {
+  background: #090d16;
+  border: 1px solid #1e293b;
+  border-radius: 2px;
+  padding: 5px 6px;
+  margin-bottom: 6px;
+}
+.preflight-subhead {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #93c5fd;
+  margin-bottom: 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.preflight-checks-list {
+  max-height: 115px;
+  overflow-y: auto;
+  font-size: 10px;
+}
+.preflight-check-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 0;
+  border-bottom: 1px dashed #172033;
+  color: #cbd5e1;
+}
+.failsafe-alerts-list {
+  font-size: 10px;
+  color: #cbd5e1;
+  max-height: 80px;
+  overflow-y: auto;
+}
+.failsafe-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 0;
+  border-bottom: 1px solid #1e293b;
+}
+.calib-status-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 3px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+.esc-protocol-audit-box {
+  background: #1e1b08;
+  border: 1px solid #eab308;
+  border-radius: 3px;
+  color: #fef08a;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  margin-bottom: 10px;
+}
+
+/* Task 25: Historical Mission Replay Panel & Map Banner */
+.replay-panel {
+  border: 1px solid #0284c7;
+  background: #081220;
+  border-radius: 3px;
+  padding: 6px;
+  margin-top: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.replay-panel.hidden { display: none; }
+.replay-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.replay-title-id {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #93c5fd;
+  margin-left: 4px;
+}
+.replay-note-banner {
+  background: #172554;
+  border: 1px solid #1d4ed8;
+  color: #bfdbfe;
+  font-size: 10px;
+  padding: 3px 6px;
+  border-radius: 2px;
+  margin-bottom: 5px;
+}
+.replay-timeline-box {
+  background: #0b1627;
+  border: 1px solid #1e3a5f;
+  padding: 5px;
+  border-radius: 2px;
+  margin-bottom: 5px;
+}
+.replay-time-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #e2e8f0;
+  margin-bottom: 3px;
+}
+.replay-scrubber {
+  width: 100%;
+  cursor: pointer;
+}
+.replay-event-markers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 3px 0;
+  max-height: 34px;
+  overflow-y: auto;
+}
+.replay-evt-chip {
+  font-size: 9px;
+  background: #1e293b;
+  color: #93c5fd;
+  border: 1px solid #334155;
+  border-radius: 2px;
+  padding: 1px 4px;
+  cursor: pointer;
+}
+.replay-evt-chip-warn {
+  background: #450a0a;
+  color: #fca5a5;
+  border-color: #7f1d1d;
+}
+.replay-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+  margin-top: 4px;
+}
+.replay-grid {
+  background: #090e1a;
+  border: 1px solid #1e293b;
+  padding: 4px;
+  border-radius: 2px;
+}
+.replay-map-banner {
+  position: absolute;
+  top: 42px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid #0284c7;
+  color: #7dd3fc;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 3px;
+  z-index: 15;
+  pointer-events: none;
+}
+.replay-map-banner.hidden { display: none; }

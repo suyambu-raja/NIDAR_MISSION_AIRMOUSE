@@ -32,15 +32,18 @@ class SimulatedMapProvider(BaseMapProvider):
 
     def __init__(
         self,
-        width_meters: float = 20.0,
-        height_meters: float = 20.0,
+        width_meters: float = 15.0,
+        height_meters: float = 15.0,
         resolution: float = 0.05,
+        arena_json_path: Optional[str] = None,
         parent=None,
     ):
         super().__init__(parent)
         self.width_meters = width_meters
         self.height_meters = height_meters
         self.resolution = resolution
+        self.arena_id = "custom"
+        self.arena_fixture_data = None
 
         self.width_cells = int(math.ceil(width_meters / resolution))
         self.height_cells = int(math.ceil(height_meters / resolution))
@@ -55,67 +58,69 @@ class SimulatedMapProvider(BaseMapProvider):
 
         # Build indoor maze wall segments [(x1, y1, x2, y2), ...]
         self._walls: List[Tuple[float, float, float, float]] = []
-        self._generate_maze_walls()
+        if arena_json_path:
+            self.load_reference_arena(arena_json_path)
+        else:
+            self._generate_maze_walls()
 
         # Update timer (e.g. 5 Hz map publishing)
         self._timer = QTimer(self)
         self._timer.setInterval(200)
         self._timer.timeout.connect(self._publish_map)
 
-        self._drone_x = 1.25
-        self._drone_y = 1.25
+        self._drone_x = 0.5
+        self._drone_y = 0.5
         self._drone_yaw = 0.0
 
+    def load_reference_arena(self, json_path: str) -> bool:
+        """Loads structured training arena geometry for raycast simulation ONLY (isolated from COMPETITION map)."""
+        import json
+        from pathlib import Path
+        p = Path(json_path)
+        if not p.exists():
+            self._generate_maze_walls()
+            return False
+        data = json.loads(p.read_text(encoding="utf-8"))
+        dims = data.get("arena_dimensions", {})
+        self.width_meters = float(dims.get("width_meters", self.width_meters))
+        self.height_meters = float(dims.get("height_meters", self.height_meters))
+        self.width_cells = int(math.ceil(self.width_meters / self.resolution))
+        self.height_cells = int(math.ceil(self.height_meters / self.resolution))
+        self.occupancy_grid = OccupancyGrid(
+            width_cells=self.width_cells,
+            height_cells=self.height_cells,
+            resolution=self.resolution,
+            origin_x=float(dims.get("origin_x", 0.0)),
+            origin_y=float(dims.get("origin_y", 0.0)),
+        )
+        self._walls = [
+            (float(s["x1"]), float(s["y1"]), float(s["x2"]), float(s["y2"]))
+            for s in data.get("wall_segments", [])
+        ]
+        self.arena_id = str(data.get("arena_id", p.stem))
+        self.arena_fixture_data = data
+        return True
+
     def _generate_maze_walls(self):
-        """Constructs an indoor layout with corridors, rooms, and partitions."""
+        """Constructs a fallback indoor layout within the configured arena dimensions."""
+        from pathlib import Path
+        default_ref = Path(__file__).resolve().parent / "arenas" / "airmouse_reference_v2_2.json"
+        if abs(self.width_meters - 15.0) <= 0.1 and abs(self.height_meters - 15.0) <= 0.1 and default_ref.exists():
+            self.load_reference_arena(str(default_ref))
+            return
+
         W = self.width_meters
         H = self.height_meters
-
-        # Perimeter boundary walls (with entrance at (0, 1.25) and exit at (20, 18.75))
         self._walls.extend([
-            (0, 0, W, 0),        # Bottom wall
-            (0, H, W, H),        # Top wall
-            (0, 0, 0, 0.5),      # Left bottom
-            (0, 2.0, 0, H),      # Left top
-            (W, 0, W, H - 2.0),  # Right bottom
-            (W, H - 0.5, W, H),  # Right top
-        ])
-
-        # Internal corridors & room partition walls
-        # Vertical walls with doorways
-        self._walls.extend([
-            # Wall 1 (X=5.0)
-            (5.0, 0.0, 5.0, 4.0),
-            (5.0, 6.5, 5.0, 14.0),
-            (5.0, 16.5, 5.0, 20.0),
-            
-            # Wall 2 (X=10.0)
-            (10.0, 2.5, 10.0, 8.5),
-            (10.0, 11.5, 10.0, 17.5),
-            
-            # Wall 3 (X=15.0)
-            (15.0, 0.0, 15.0, 6.0),
-            (15.0, 8.5, 15.0, 15.0),
-            (15.0, 17.5, 15.0, 20.0),
-        ])
-
-        # Horizontal room divider walls
-        self._walls.extend([
-            # Bottom row rooms
-            (0.0, 5.0, 3.0, 5.0),
-            (5.0, 5.0, 8.0, 5.0),
-            (10.0, 5.0, 13.0, 5.0),
-            
-            # Middle section rooms
-            (2.0, 10.0, 5.0, 10.0),
-            (5.0, 12.0, 10.0, 12.0),
-            (12.0, 10.0, 15.0, 10.0),
-            (15.0, 12.0, 18.0, 12.0),
-            
-            # Top row rooms
-            (0.0, 15.0, 3.5, 15.0),
-            (7.5, 16.0, 10.0, 16.0),
-            (10.0, 15.0, 13.5, 15.0),
+            (0.0, 0.0, 0.0, H),
+            (W, 0.0, W, H),
+            (0.0, H, W, H),
+            (1.0, 0.0, W, 0.0),  # Open entry at A1 (x=0..1, y=0)
+            (W * 0.33, 0.0, W * 0.33, H * 0.35),
+            (W * 0.33, H * 0.55, W * 0.33, H),
+            (W * 0.66, H * 0.2, W * 0.66, H * 0.8),
+            (0.0, H * 0.5, W * 0.25, H * 0.5),
+            (W * 0.72, H * 0.5, W, H * 0.5),
         ])
 
     def update_drone_pose(self, x_m: float, y_m: float, yaw_deg: float):

@@ -143,8 +143,26 @@ class IntegrationAudit:
         surv_ok = "survivor-cards-container" in index_html and "wsClient.on(\"survivor_detected\"" in app_js
         self.log("GCS", "Survivors", surv_ok, "S01..S06+ cards with status, modality, and grid cell")
 
-        # Health
-        health_ok = "health-grid" in index_html and "health-imu" in index_html
+        # Health (12-subsystem preflight & hardware health list)
+        required_health_ids = (
+            "mp-preflight-list",
+            "health-rpi5",
+            "health-hailo",
+            "health-mlx90640",
+            "health-pixhawk",
+            "health-battery",
+            "health-sik-rf",
+            "health-imu",
+            "health-flow",
+            "health-range",
+            "health-lidar",
+            "health-rgb",
+            "health-stereo",
+        )
+        health_ok = (
+            all(hid in index_html for hid in required_health_ids)
+            and 'wsClient.on("system_health"' in app_js
+        )
         self.log("GCS", "Health", health_ok, "12-subsystem GPS-denied health matrix")
 
         # Commands

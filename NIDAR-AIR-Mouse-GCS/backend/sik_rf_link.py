@@ -19,6 +19,7 @@ from collections import deque
 from dataclasses import dataclass, field
 import json
 import math
+import platform
 import random
 import time
 from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
@@ -76,6 +77,14 @@ class SerialTransportConfig:
     is_virtual: bool = True
 
 
+def resolve_serial_port(config: SerialTransportConfig, platform_name: Optional[str] = None) -> str:
+    """Selects OS-appropriate configured serial port (Windows COM* vs Linux /dev/tty*)."""
+    sys_name = str(platform_name if platform_name is not None else platform.system()).lower()
+    if sys_name.startswith("win"):
+        return str(config.port or "").strip()
+    return str(config.linux_port or config.port or "").strip()
+
+
 class BaseSerialTransport:
     """Configurable serial byte-stream interface shared by hardware and virtual RF modems."""
 
@@ -83,6 +92,10 @@ class BaseSerialTransport:
         self.config = config or SerialTransportConfig()
         self.is_virtual: bool = bool(self.config.is_virtual)
         self._last_error: Optional[str] = None
+
+    @property
+    def configured_port(self) -> str:
+        return str(self.config.port or "")
 
     @property
     def is_open(self) -> bool:
@@ -114,12 +127,24 @@ class BaseSerialTransport:
 class PhysicalSerialTransport(BaseSerialTransport):
     """Real hardware serial port adapter for 433 MHz 100 mW SiK telemetry radio."""
 
-    def __init__(self, config: Optional[SerialTransportConfig] = None) -> None:
+    def __init__(
+        self,
+        config: Optional[SerialTransportConfig] = None,
+        *,
+        platform_name: Optional[str] = None,
+        serial_factory: Optional[Callable[..., Any]] = None,
+    ) -> None:
         cfg = config or SerialTransportConfig(is_virtual=False)
         cfg.is_virtual = False
         super().__init__(cfg)
         self.is_virtual = False
+        self._platform_name = platform_name
+        self._serial_factory = serial_factory
         self._serial = None
+
+    @property
+    def configured_port(self) -> str:
+        return resolve_serial_port(self.config, platform_name=self._platform_name)
 
     @property
     def is_open(self) -> bool:
@@ -127,19 +152,31 @@ class PhysicalSerialTransport(BaseSerialTransport):
 
     def open(self) -> bool:
         self._last_error = None
+        target_port = self.configured_port
+        if not target_port or target_port.startswith("virtual://"):
+            self._serial = None
+            self._last_error = f"Invalid hardware serial port configuration: '{target_port}'"
+            return False
         try:
-            import serial  # type: ignore
+            factory = self._serial_factory
+            if factory is None:
+                import serial  # type: ignore
+                factory = serial.Serial
 
-            self._serial = serial.Serial(
-                port=self.config.port,
+            self._serial = factory(
+                port=target_port,
                 baudrate=int(self.config.baud),
                 timeout=float(self.config.timeout_s),
                 write_timeout=float(max(0.1, self.config.timeout_s)),
             )
-            return self.is_open
+            if not self.is_open:
+                self._last_error = f"Serial device did not report open state ({target_port})"
+                self.close()
+                return False
+            return True
         except Exception as exc:
             self._serial = None
-            self._last_error = f"Serial open failed ({self.config.port} @ {self.config.baud}): {exc}"
+            self._last_error = f"Serial open failed ({target_port} @ {self.config.baud}): {exc}"
             return False
 
     def close(self) -> None:
@@ -158,7 +195,7 @@ class PhysicalSerialTransport(BaseSerialTransport):
             written = self._serial.write(data)
             return int(written or 0)
         except Exception as exc:
-            self._last_error = f"Serial write error: {exc}"
+            self._last_error = f"Serial write error ({self.configured_port}): {exc}"
             self.close()
             return 0
 
@@ -166,12 +203,13 @@ class PhysicalSerialTransport(BaseSerialTransport):
         if not self.is_open or self._serial is None:
             return b""
         try:
-            waiting = getattr(self._serial, "in_waiting", 0)
-            to_read = min(max_bytes, waiting if waiting > 0 else 1)
-            chunk = self._serial.read(to_read)
+            waiting_raw = getattr(self._serial, "in_waiting", 0)
+            waiting = 0 if (isinstance(waiting_raw, bool) or waiting_raw is None) else int(waiting_raw)
+            to_read = min(max_bytes, waiting if waiting > 0 else 64)
+            chunk = self._serial.read(max(1, to_read))
             return bytes(chunk or b"")
         except Exception as exc:
-            self._last_error = f"Serial read error: {exc}"
+            self._last_error = f"Serial read error ({self.configured_port}): {exc}"
             self.close()
             return b""
 
@@ -377,6 +415,9 @@ class CompactRFCodec:
         except ValueError as exc:
             raise CorruptPacketError(f"Invalid seq/CRC field: {exc}") from exc
 
+        if seq < 0:
+            raise CorruptPacketError(f"Negative sequence number rejected: {seq}")
+
         if msg_type not in cls.VALID_TYPES:
             raise RFCodecError(f"Unknown RF message type: {msg_type}")
 
@@ -398,14 +439,30 @@ class CompactRFCodec:
         return CompactFrame(seq=seq, msg_type=msg_type, payload=payload, raw_bytes=len(raw_line))
 
     @staticmethod
-    def validate_payload(msg_type: str, p: Dict[str, Any]) -> None:
+    def is_mavlink_prefix(raw_bytes: bytes) -> bool:
+        return bool(raw_bytes and raw_bytes[0] in (0xFD, 0xFE))
+
+    @staticmethod
+    def _require_finite(val: Any, field_name: str) -> float:
+        if isinstance(val, bool) or not isinstance(val, (int, float)):
+            raise RFCodecError(f"Field '{field_name}' must be numeric")
+        f = float(val)
+        if not math.isfinite(f):
+            raise RFCodecError(f"Non-finite numeric field '{field_name}'")
+        return f
+
+    @classmethod
+    def validate_payload(cls, msg_type: str, p: Dict[str, Any]) -> None:
         if msg_type == "T":
             for req in ("x", "y", "bv", "bp"):
                 if req not in p:
                     raise RFCodecError(f"Telemetry frame missing '{req}'")
-                val = float(p[req])
-                if not math.isfinite(val):
-                    raise RFCodecError(f"Non-finite telemetry field '{req}'")
+                cls._require_finite(p[req], req)
+            for opt in ("z", "h", "v", "ba", "t"):
+                if opt in p and p[opt] is not None:
+                    fval = cls._require_finite(p[opt], opt)
+                    if opt == "t" and fval < 0.0:
+                        raise RFCodecError("Telemetry timestamp cannot be negative")
             if not (0.0 <= float(p["bp"]) <= 100.0):
                 raise RFCodecError(f"Battery percentage out of range: {p['bp']}")
             if float(p["bv"]) < 0.0:
@@ -413,24 +470,47 @@ class CompactRFCodec:
         elif msg_type == "A":
             if "msg" not in p or not str(p["msg"]).strip():
                 raise RFCodecError("Safety alert missing message")
+            if "ts" in p and p["ts"] is not None:
+                if cls._require_finite(p["ts"], "ts") < 0.0:
+                    raise RFCodecError("Alert timestamp cannot be negative")
         elif msg_type == "S":
             for req in ("id", "x", "y", "c"):
                 if req not in p:
                     raise RFCodecError(f"Survivor frame missing '{req}'")
-            if not (0.0 <= float(p["c"]) <= 1.0):
+            if not str(p["id"]).strip():
+                raise RFCodecError("Survivor frame empty 'id'")
+            cls._require_finite(p["x"], "x")
+            cls._require_finite(p["y"], "y")
+            conf = cls._require_finite(p["c"], "c")
+            if not (0.0 <= conf <= 1.0):
                 raise RFCodecError("Survivor confidence out of [0,1]")
+            if "t" in p and p["t"] is not None:
+                if cls._require_finite(p["t"], "t") < 0.0:
+                    raise RFCodecError("Survivor timestamp cannot be negative")
         elif msg_type == "M":
             if "o" not in p or not isinstance(p["o"], list):
                 raise RFCodecError("Map delta missing occupied cell list 'o'")
+            for opt in ("w", "h", "r", "t"):
+                if opt in p and p[opt] is not None:
+                    cls._require_finite(p[opt], opt)
         elif msg_type == "C":
             if "id" not in p or "act" not in p:
                 raise RFCodecError("Command frame missing 'id' or 'act'")
+            if not str(p["id"]).strip() or not str(p["act"]).strip():
+                raise RFCodecError("Command frame empty 'id' or 'act'")
         elif msg_type == "K":
-            if "cid" not in p or "ok" not in p:
+            if "cid" not in p or "ok" not in p or not str(p["cid"]).strip():
                 raise RFCodecError("ACK frame missing 'cid' or 'ok'")
+            if "ts" in p and p["ts"] is not None:
+                if cls._require_finite(p["ts"], "ts") < 0.0:
+                    raise RFCodecError("ACK timestamp cannot be negative")
         elif msg_type == "H":
             if "ts" not in p:
                 raise RFCodecError("Heartbeat missing 'ts'")
+            if cls._require_finite(p["ts"], "ts") < 0.0:
+                raise RFCodecError("Heartbeat timestamp cannot be negative")
+            if "rssi" in p and p["rssi"] is not None:
+                cls._require_finite(p["rssi"], "rssi")
 
     @staticmethod
     def pack_telemetry(telem: TelemetryPayload) -> Dict[str, Any]:
@@ -532,6 +612,10 @@ class CommandAckTracker:
         self.total_acked = 0
         self.total_nacked = 0
         self.total_timed_out = 0
+        self.duplicate_acks = 0
+        self.expired_acks = 0
+        self.invalid_acks = 0
+        self.disconnected_aborts = 0
         self.last_rtt_ms: float = 0.0
 
     def create_command(
@@ -556,6 +640,13 @@ class CommandAckTracker:
     def on_ack(self, cmd_id: str, ok: bool, message: str = "") -> Optional[PendingCommand]:
         cmd = self._pending.pop(cmd_id, None)
         if cmd is None:
+            prev = next((h for h in reversed(self._history) if h.cmd_id == cmd_id), None)
+            if prev is None:
+                self.invalid_acks += 1
+            elif prev.status == "TIMEOUT":
+                self.expired_acks += 1
+            else:
+                self.duplicate_acks += 1
             return None
         cmd.ack_rtt_ms = round((time.monotonic() - cmd.sent_at) * 1000.0, 2)
         self.last_rtt_ms = cmd.ack_rtt_ms
@@ -568,6 +659,17 @@ class CommandAckTracker:
             self.total_nacked += 1
         self._history.append(cmd)
         return cmd
+
+    def fail_pending_on_disconnect(self, reason: str = "RF link disconnected during pending request") -> List[PendingCommand]:
+        aborted: List[PendingCommand] = []
+        for cmd_id in list(self._pending.keys()):
+            cmd = self._pending.pop(cmd_id)
+            cmd.status = "DISCONNECTED"
+            cmd.ack_message = reason
+            self.disconnected_aborts += 1
+            self._history.append(cmd)
+            aborted.append(cmd)
+        return aborted
 
     def check_timeouts(self, now: Optional[float] = None) -> Tuple[List[PendingCommand], List[PendingCommand]]:
         """Returns (commands_to_retry, permanently_timed_out_commands)."""
@@ -611,10 +713,15 @@ class GroundSerialToWebSocketBridge:
         transport: BaseSerialTransport,
         message_queue: Optional[PriorityMessageQueue] = None,
         config: Optional[SerialTransportConfig] = None,
+        survivor_callback: Optional[Any] = None,
+        operating_profile: Optional[str] = None,
+        telemetry_callback: Optional[Any] = None,
     ) -> None:
         self.transport = transport
         self.config = config or transport.config
         self.queue = message_queue
+        self.survivor_callback = survivor_callback
+        self.telemetry_callback = telemetry_callback
 
         # Bounded TX priority queues (Safety > Command/ACK > Telemetry/Survivor > Map)
         self._tx_safety: Deque[Tuple[str, Dict[str, Any]]] = deque(maxlen=32)
@@ -630,20 +737,38 @@ class GroundSerialToWebSocketBridge:
         self._rx_buffer = bytearray()
         self._tx_seq = 0
         self._last_rx_seq: Optional[int] = None
+        self._seen_rx_seqs: Deque[int] = deque(maxlen=128)
 
         # Link telemetry & health metrics
+        self.operating_profile: str = str(operating_profile or ("SIMULATION" if self.is_virtual else "HARDWARE")).upper()
         self.link_state: str = "CONNECTED" if transport.is_open else "DISCONNECTED"
-        self.rssi_dbm: float = -62.0 if transport.is_open else -120.0
+        self.rssi_dbm: float = -62.0 if (transport.is_open and self.is_virtual) else -120.0
         self.latency_ms: float = 0.0
         self.packets_received: int = 0
         self.packets_sent: int = 0
         self.packets_lost: int = 0
         self.corrupt_packets: int = 0
+        self.duplicate_packets: int = 0
+        self.out_of_order_packets: int = 0
+        self.dropped_tx_packets: int = 0
+        self.critical_tx_failures: int = 0
+        self.dropped_tx_by_category: Dict[str, int] = {
+            "safety": 0,
+            "command_ack": 0,
+            "survivor": 0,
+            "telemetry": 0,
+            "map": 0,
+            "other": 0,
+        }
         self.rejected_video_packets: int = 0
         self.reconnect_attempts: int = 0
+        self.rx_bytes_total: int = 0
+        self.tx_bytes_total: int = 0
+        self._throughput_window: Deque[Tuple[float, int]] = deque(maxlen=256)
         self.last_valid_packet_time: float = time.time() if transport.is_open else 0.0
         self._last_reconnect_try: float = 0.0
         self._link_lost_alerted: bool = False
+        self._last_error: Optional[str] = transport.last_error
 
         # Bandwidth-aware map/survivor throttles
         self._last_map_rx_time: float = 0.0
@@ -654,6 +779,31 @@ class GroundSerialToWebSocketBridge:
         self.received_frames: Deque[CompactFrame] = deque(maxlen=200)
         self.safety_alerts: Deque[Dict[str, Any]] = deque(maxlen=50)
         self.ack_events: Deque[Dict[str, Any]] = deque(maxlen=50)
+
+    @property
+    def configured_port(self) -> str:
+        return getattr(self.transport, "configured_port", str(self.config.port or ""))
+
+    @property
+    def tx_queue_depth(self) -> int:
+        return len(self._tx_safety) + len(self._tx_command) + len(self._tx_normal) + len(self._tx_map)
+
+    @property
+    def is_stale(self) -> bool:
+        if self.last_valid_packet_time <= 0.0:
+            return not self.is_virtual
+        return (time.time() - self.last_valid_packet_time) > float(self.config.link_timeout_s)
+
+    def simulated_throughput_bps(self, now: Optional[float] = None) -> float:
+        ts = now if now is not None else time.monotonic()
+        cutoff = ts - 5.0
+        while self._throughput_window and self._throughput_window[0][0] < cutoff:
+            self._throughput_window.popleft()
+        if not self._throughput_window:
+            return 0.0
+        total_bytes = sum(b for _, b in self._throughput_window)
+        span = max(1.0, ts - self._throughput_window[0][0])
+        return round((total_bytes * 8.0) / span, 1)
 
     @property
     def is_virtual(self) -> bool:
@@ -670,6 +820,29 @@ class GroundSerialToWebSocketBridge:
             return 100.0 if self.link_state in ("DISCONNECTED", "LINK_LOST") else 0.0
         return round((self.packets_lost + self.corrupt_packets) * 100.0 / total_expected, 2)
 
+    def _bounded_tx_append(
+        self,
+        queue_obj: Deque[Tuple[str, Dict[str, Any]]],
+        item: Tuple[str, Dict[str, Any]],
+        *,
+        category: str = "other",
+        critical: bool = False,
+    ) -> bool:
+        if queue_obj.maxlen is not None and len(queue_obj) >= queue_obj.maxlen:
+            if critical:
+                self.critical_tx_failures += 1
+                self.dropped_tx_packets += 1
+                self.dropped_tx_by_category[category] = self.dropped_tx_by_category.get(category, 0) + 1
+                self._last_error = f"CRITICAL RF TX overflow on category '{category}' ({item[0]})"
+                print(f"[SiKRFBridge] {self._last_error}")
+                queue_obj.popleft()
+            else:
+                queue_obj.popleft()
+                self.dropped_tx_packets += 1
+                self.dropped_tx_by_category[category] = self.dropped_tx_by_category.get(category, 0) + 1
+        queue_obj.append(item)
+        return True
+
     def enqueue_tx(self, msg_type: str, payload: Dict[str, Any]) -> bool:
         """Queues a message onto bounded RF priority TX queue; rejects video over RF."""
         t = str(msg_type).upper().strip()
@@ -678,14 +851,17 @@ class GroundSerialToWebSocketBridge:
             return False
 
         if t == "A":
-            self._tx_safety.append((t, payload))
+            return self._bounded_tx_append(self._tx_safety, (t, payload), category="safety", critical=True)
         elif t in ("C", "K"):
-            self._tx_command.append((t, payload))
+            return self._bounded_tx_append(self._tx_command, (t, payload), category="command_ack", critical=True)
         elif t == "M":
-            self._tx_map.append((t, payload))
+            return self._bounded_tx_append(self._tx_map, (t, payload), category="map", critical=False)
+        elif t == "S":
+            return self._bounded_tx_append(self._tx_normal, (t, payload), category="survivor", critical=True)
+        elif t == "T":
+            return self._bounded_tx_append(self._tx_normal, (t, payload), category="telemetry", critical=False)
         else:
-            self._tx_normal.append((t, payload))
-        return True
+            return self._bounded_tx_append(self._tx_normal, (t, payload), category="other", critical=False)
 
     def send_command(self, action: str, params: Optional[Dict[str, Any]] = None) -> PendingCommand:
         """Queues a command over SiK RF and tracks its ACK & timeout."""
@@ -718,9 +894,11 @@ class GroundSerialToWebSocketBridge:
             written = self.transport.write(wire)
             if written > 0:
                 self.packets_sent += 1
+                self.tx_bytes_total += written
+                self._throughput_window.append((time.monotonic(), written))
                 sent += 1
             else:
-                self._on_link_drop("Serial write returned 0 bytes")
+                self._on_link_drop(self.transport.last_error or "Serial write returned 0 bytes")
                 break
         return sent
 
@@ -733,23 +911,39 @@ class GroundSerialToWebSocketBridge:
         if self.transport.is_open:
             chunk = self.transport.read(4096)
             if chunk:
+                self.rx_bytes_total += len(chunk)
+                self._throughput_window.append((time.monotonic(), len(chunk)))
                 self._rx_buffer.extend(chunk)
                 # Bound buffer size against unframed noise bursts
                 if len(self._rx_buffer) > 8192:
                     del self._rx_buffer[: len(self._rx_buffer) - 4096]
+                if CompactRFCodec.is_mavlink_prefix(bytes(self._rx_buffer)) and b"$N1|" in self._rx_buffer:
+                    # Skip leading binary MAVLink bytes up to the next valid $N1 delimiter
+                    idx_n1 = self._rx_buffer.index(b"$N1|")
+                    if idx_n1 > 0:
+                        del self._rx_buffer[:idx_n1]
+                        self.corrupt_packets += 1
+                        self._last_error = "Non-$N1 MAVLink binary stream bytes skipped on shared serial stream"
 
                 while b"\n" in self._rx_buffer:
                     nl = self._rx_buffer.index(b"\n")
                     line = bytes(self._rx_buffer[: nl + 1])
                     del self._rx_buffer[: nl + 1]
+                    if CompactRFCodec.is_mavlink_prefix(line):
+                        self.corrupt_packets += 1
+                        self._last_error = "MAVLink binary frame encountered on $N1 serial interface (verify port ownership)"
+                        await self._emit_event("WARNING", "RADIO", self._last_error)
+                        continue
                     try:
                         frame = CompactRFCodec.decode_frame(line)
                     except RFCodecError as exc:
                         self.corrupt_packets += 1
+                        self._last_error = str(exc)
                         await self._emit_event("WARNING", "RADIO", f"Dropped corrupt RF frame: {exc}")
                         continue
 
-                    self._record_valid_frame(frame, now)
+                    if not self._record_valid_frame(frame, now):
+                        continue
                     decoded_list.append(frame)
                     await self._dispatch_decoded_frame(frame)
 
@@ -767,6 +961,7 @@ class GroundSerialToWebSocketBridge:
                 if self.transport.open():
                     self.link_state = "CONNECTED"
                     self.last_valid_packet_time = now
+                    self._last_error = None
                     if self._link_lost_alerted:
                         self._link_lost_alerted = False
                         await self._emit_event(
@@ -774,6 +969,8 @@ class GroundSerialToWebSocketBridge:
                             "RADIO",
                             f"433 MHz SiK {self.transport_mode} link RECONNECTED after {self.reconnect_attempts} attempt(s).",
                         )
+                elif self.transport.last_error:
+                    self._last_error = self.transport.last_error
 
         # Command timeout & retry handling
         to_retry, expired = self.ack_tracker.check_timeouts()
@@ -803,9 +1000,23 @@ class GroundSerialToWebSocketBridge:
         self.flush_tx()
         return decoded_list
 
-    def _record_valid_frame(self, frame: CompactFrame, now: float) -> None:
-        if self._last_rx_seq is not None and frame.seq > self._last_rx_seq + 1:
-            self.packets_lost += frame.seq - (self._last_rx_seq + 1)
+    def _record_valid_frame(self, frame: CompactFrame, now: float) -> bool:
+        # Handle airside restart (seq drops well below last_rx_seq) vs duplicate/out-of-order
+        if self._last_rx_seq is not None and frame.seq < max(0, self._last_rx_seq - 64):
+            self._seen_rx_seqs.clear()
+            self._last_rx_seq = None
+        if frame.seq in self._seen_rx_seqs:
+            self.duplicate_packets += 1
+            return False
+        self._seen_rx_seqs.append(frame.seq)
+
+        if self._last_rx_seq is not None:
+            if frame.seq > self._last_rx_seq + 1:
+                self.packets_lost += frame.seq - (self._last_rx_seq + 1)
+            elif frame.seq < self._last_rx_seq:
+                self.out_of_order_packets += 1
+                if self.packets_lost > 0:
+                    self.packets_lost -= 1
         if self._last_rx_seq is None or frame.seq > self._last_rx_seq:
             self._last_rx_seq = frame.seq
 
@@ -813,22 +1024,52 @@ class GroundSerialToWebSocketBridge:
         self.last_valid_packet_time = now
         self.link_state = "CONNECTED"
         self._link_lost_alerted = False
+        self._last_error = None
         self.received_frames.append(frame)
+        return True
 
     def _on_link_drop(self, reason: str) -> None:
+        self._last_error = reason
         if self.link_state == "CONNECTED":
             self.link_state = "LINK_LOST"
+        aborted = self.ack_tracker.fail_pending_on_disconnect(reason)
+        now = time.time()
+        for cmd in aborted:
+            self.ack_events.append({
+                "type": MessageType.COMMAND_ACK.value,
+                "cmd_id": cmd.cmd_id,
+                "action": cmd.action,
+                "status": "DISCONNECTED",
+                "accepted": False,
+                "rtt_ms": None,
+                "message": cmd.ack_message,
+                "timestamp": now,
+            })
         self.transport.close()
 
     async def _handle_connection_loss(self, now: float) -> None:
         self.link_state = "LINK_LOST"
         self.rssi_dbm = -120.0
+        reason = f"433 MHz SiK RF connection lost ({self.transport_mode}): no telemetry for >{self.config.link_timeout_s:.1f}s."
+        self._last_error = self.transport.last_error or reason
+        aborted = self.ack_tracker.fail_pending_on_disconnect("RF link lost during pending command")
+        for cmd in aborted:
+            ack_evt = {
+                "type": MessageType.COMMAND_ACK.value,
+                "cmd_id": cmd.cmd_id,
+                "action": cmd.action,
+                "status": "DISCONNECTED",
+                "accepted": False,
+                "rtt_ms": None,
+                "message": cmd.ack_message,
+                "timestamp": now,
+            }
+            self.ack_events.append(ack_evt)
+            if self.queue:
+                await self.queue.put_high(ack_evt)
         if not self._link_lost_alerted:
             self._link_lost_alerted = True
-            await self._emit_safety_alert(
-                "LINK_LOSS",
-                f"433 MHz SiK RF connection lost ({self.transport_mode}): no telemetry for >{self.config.link_timeout_s:.1f}s.",
-            )
+            await self._emit_safety_alert("LINK_LOSS", reason)
 
     async def _dispatch_decoded_frame(self, frame: CompactFrame) -> None:
         p = frame.payload
@@ -841,8 +1082,11 @@ class GroundSerialToWebSocketBridge:
             pkt_age_ms = max(0.0, (now - telem.timestamp) * 1000.0)
             if pkt_age_ms < 10000.0:
                 self.latency_ms = round(pkt_age_ms, 1)
+            telem_dict = telem.to_dict()
+            if callable(self.telemetry_callback):
+                self.telemetry_callback(telem_dict)
             if self.queue:
-                await self.queue.put_normal(telem.to_dict())
+                await self.queue.put_normal(telem_dict)
         elif frame.msg_type == "S":
             sid = str(p["id"])
             conf = float(p["c"])
@@ -852,16 +1096,36 @@ class GroundSerialToWebSocketBridge:
             if prev and (now - prev[0]) < 2.0 and prev[1] == status:
                 return
             self._survivor_digest[sid] = (now, status)
+            raw_obs = {
+                "id": sid,
+                "local_x": float(p["x"]),
+                "local_y": float(p["y"]),
+                "grid_x": p.get("gx"),
+                "grid_y": p.get("gy"),
+                "grid_cell": p.get("gc") or p.get("g"),
+                "confidence": conf,
+                "source": str(p.get("src", "FUSED")),
+                "status": status,
+                "is_simulation": bool(self.is_virtual),
+                "coord_frame": str(p.get("cf", "map")),
+                "obs_timestamp": float(p.get("t", now)),
+            }
+            if callable(self.survivor_callback):
+                self.survivor_callback(raw_obs)
+                return
             surv = SurvivorPayload(
                 id=sid,
-                local_x=float(p["x"]),
-                local_y=float(p["y"]),
-                grid_x=int(p.get("gx", 1)),
-                grid_y=int(p.get("gy", 1)),
-                grid_cell=str(p.get("gc", "A1")),
+                local_x=raw_obs["local_x"],
+                local_y=raw_obs["local_y"],
+                grid_x=int(raw_obs["grid_x"] or 1),
+                grid_y=int(raw_obs["grid_y"] or 1),
+                grid_cell=str(raw_obs["grid_cell"] or "A1"),
                 confidence=conf,
-                source=str(p.get("src", "FUSED")),
+                source=raw_obs["source"],
                 status=status,
+                is_simulation=bool(self.is_virtual),
+                operating_profile="SIMULATION" if self.is_virtual else "HARDWARE",
+                source_channel="SIK_RF",
             )
             if self.queue:
                 await self.queue.put_high(surv.to_dict())
@@ -949,7 +1213,7 @@ class GroundSerialToWebSocketBridge:
         return RadioStatusPayload(
             connected=connected,
             signal_quality=quality,
-            rssi_dbm=round(self.rssi_dbm, 1),
+            rssi_dbm=round(self.rssi_dbm, 1) if (connected or self.is_virtual) else -120.0,
             packet_loss_pct=round(self.packet_loss_pct, 2),
             latency_ms=round(self.latency_ms, 1),
             packets_received=self.packets_received,
@@ -963,6 +1227,19 @@ class GroundSerialToWebSocketBridge:
             link_state=self.link_state,
             video_over_rf_supported=False,
             rejected_video_packets=self.rejected_video_packets,
+            configured_port=self.configured_port,
+            operating_profile=self.operating_profile,
+            duplicate_packets=self.duplicate_packets,
+            out_of_order_packets=self.out_of_order_packets,
+            dropped_packets=self.dropped_tx_packets,
+            rf_dropped_tx_packets=self.dropped_tx_packets,
+            critical_delivery_failures=self.critical_tx_failures,
+            queue_dropped_by_category=dict(self.dropped_tx_by_category),
+            pending_acks=self.ack_tracker.pending_count,
+            queue_depth=self.tx_queue_depth,
+            simulated_throughput_bps=self.simulated_throughput_bps(),
+            last_error=self._last_error or self.transport.last_error,
+            data_stale=self.is_stale,
         )
 
 
@@ -1029,3 +1306,75 @@ class SimulatedAirsideRFNode:
                     },
                 )
         return acked
+
+
+class ReadOnlyAirsideTelemetryAdapter:
+    """
+    Read-only Raspberry Pi 5 air-side SiK RF telemetry serializer & topology descriptor.
+
+    Protocol & serial ownership contract:
+    - Air-side companion Pi 5 connects to Holybro Pixhawk 6C via dedicated USB/UART (/dev/ttyACM0 @ 921600).
+    - Air-side 433 MHz 100 mW SiK dongle (/dev/ttyUSB0 @ 57600) should be owned either by this
+      companion-Pi $N1 telemetry broker OR by Pixhawk TELEM1 running standard MAVLink-only framing
+      (the two protocols must NOT blindly share the same raw serial port simultaneously).
+    - Read-only telemetry interface: never translates incoming bytes into physical flight/motor commands.
+    """
+
+    ALLOWED_PROTOCOL_MODES = ("COMPACT_N1", "MAVLINK_PASSIVE_READONLY")
+
+    def __init__(
+        self,
+        transport: Optional[BaseSerialTransport] = None,
+        *,
+        protocol_mode: str = "COMPACT_N1",
+    ) -> None:
+        mode = str(protocol_mode or "COMPACT_N1").upper().strip()
+        if mode not in self.ALLOWED_PROTOCOL_MODES:
+            raise ValueError(f"Unsupported airside RF protocol mode: {protocol_mode}")
+        self.protocol_mode = mode
+        self.transport = transport
+        self._seq = 0
+
+    def next_frame(self, msg_type: str, payload: Dict[str, Any]) -> bytes:
+        if self.protocol_mode != "COMPACT_N1":
+            raise RFCodecError("Cannot emit $N1 frame when serial port is owned by MAVLINK_PASSIVE_READONLY.")
+        self._seq += 1
+        wire = CompactRFCodec.encode_frame(self._seq, msg_type, payload)
+        if self.transport is not None and self.transport.is_open:
+            self.transport.write(wire)
+        return wire
+
+    def encode_telemetry_snapshot(self, telem: TelemetryPayload) -> bytes:
+        return self.next_frame("T", CompactRFCodec.pack_telemetry(telem))
+
+    def encode_survivor_observation(self, obs: Dict[str, Any]) -> bytes:
+        payload = {
+            "id": str(obs["id"]),
+            "x": round(float(obs["local_x"]), 2),
+            "y": round(float(obs["local_y"]), 2),
+            "c": round(float(obs["confidence"]), 2),
+            "src": str(obs.get("source", "FUSED_AI"))[:16],
+            "st": str(obs.get("status", "DETECTED"))[:16],
+            "cf": str(obs.get("coord_frame", "map"))[:12],
+            "t": round(float(obs.get("obs_timestamp", time.time())), 2),
+        }
+        if obs.get("grid_cell"):
+            payload["gc"] = str(obs["grid_cell"])[:6]
+        return self.next_frame("S", payload)
+
+    def encode_heartbeat(self, rssi_dbm: Optional[float] = None) -> bytes:
+        body: Dict[str, Any] = {"ts": round(time.time(), 2)}
+        if rssi_dbm is not None and math.isfinite(float(rssi_dbm)):
+            body["rssi"] = round(float(rssi_dbm), 1)
+        return self.next_frame("H", body)
+
+    @staticmethod
+    def topology_summary() -> Dict[str, Any]:
+        return {
+            "airside_compute": "Raspberry Pi 5 (8GB)",
+            "flight_controller": "Holybro Pixhawk 6C (/dev/ttyACM0 @ 921600)",
+            "rf_link": "433 MHz 100 mW SiK Telemetry Radio (57600 baud, no continuous video)",
+            "shared_port_allowed": False,
+            "recommended_owner": "Companion Pi 5 airside service owns SiK /dev/ttyUSB0 using $N1 or dedicated MAVLink channel",
+            "physical_commands_enabled": False,
+        }

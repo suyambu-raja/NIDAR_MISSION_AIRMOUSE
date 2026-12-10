@@ -1,5 +1,5 @@
 """Logging package for NIDAR AirMouse GCS."""
-from .mission_logger import MissionLogger
 from .log_exporter import LogExporter
+from .mission_logger import MissionLogger
 
-__all__ = ["MissionLogger", "LogExporter"]
+__all__ = ["LogExporter", "MissionLogger"]

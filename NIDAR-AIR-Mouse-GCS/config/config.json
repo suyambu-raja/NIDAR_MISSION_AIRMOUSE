@@ -12,23 +12,45 @@
     "version": "2.0.0",
     "mode": "SIMULATION"
   },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8080,
+    "ws_path": "/ws",
+    "trusted_origins": [
+      "http://127.0.0.1:8080",
+      "http://localhost:8080"
+    ],
+    "allow_empty_origin": true,
+    "auth_token": "",
+    "max_ws_message_bytes": 65536,
+    "ws_rate_limit_per_sec": 30,
+    "allow_physical_commands": false
+  },
   "communication": {
     "mavlink_connection": "udp:127.0.0.1:14550",
     "mavlink_baud": 57600,
     "telemetry_rate_hz": 10,
     "companion_pi_ip": "192.168.1.50",
     "companion_pi_port": 5555,
-    "auto_reconnect": true
+    "auto_reconnect": true,
+    "sitl_endpoint": "udpin:127.0.0.1:14550",
+    "sitl_frame_transform_verified": false,
+    "sitl_origin_offset_x_m": 0.0,
+    "sitl_origin_offset_y_m": 0.0,
+    "sitl_yaw_offset_deg": 0.0
   },
   "map": {
-    "grid_width_meters": 20.0,
-    "grid_height_meters": 20.0,
-    "cell_size_meters": 2.5,
+    "grid_width_meters": 15.0,
+    "grid_height_meters": 15.0,
+    "cell_size_meters": 1.0,
     "grid_origin_x": 0.0,
     "grid_origin_y": 0.0,
+    "grid_orientation_deg": 0.0,
     "resolution_meters_per_pixel": 0.05,
-    "grid_cols": 8,
-    "grid_rows": 8
+    "grid_cols": 15,
+    "grid_rows": 15,
+    "max_draft_waypoints": 200,
+    "grid_naming_proposal": "PROPOSED_A1_O15"
   },
   "safety": {
     "battery_warning_percent": 25.0,
@@ -36,7 +58,7 @@
     "telemetry_timeout_seconds": 2.0,
     "map_timeout_seconds": 3.0,
     "video_timeout_seconds": 2.0,
-    "max_mission_time_seconds": 600
+    "max_mission_time_seconds": 1800
   },
   "video": {
     "source": "simulation",
@@ -53,7 +75,39 @@
   "simulation": {
     "drone_speed_mps": 0.7,
     "battery_drain_rate_percent_per_min": 3.5,
-    "noise_enabled": true
+    "noise_enabled": true,
+    "arena_fixture": "airmouse_reference_v2_2",
+    "telemetry_source": "INTERNAL_SIMULATION"
+  },
+  "competition": {
+    "rulebook_version": "2.2",
+    "problem_statement": "PS2_AIRMOUSE",
+    "operation_mode": "TRAINING_EVAL",
+    "max_arena_width_m": 15.0,
+    "max_arena_height_m": 15.0,
+    "cell_size_meters": 1.0,
+    "standard_room_size_m": 2.0,
+    "min_corridor_width_m": 1.0,
+    "min_vertical_clearance_m": 2.4384,
+    "launch_zone_size_m": 0.6096,
+    "launch_zone_x_m": 0.5,
+    "launch_zone_y_m": -0.55,
+    "entry_exit_x_m": 0.5,
+    "entry_exit_y_m": 0.0,
+    "entry_exit_cell": "A1",
+    "max_survivor_targets": 6,
+    "setup_duration_seconds": 300,
+    "max_flight_duration_seconds": 1800,
+    "fast_completion_seconds": 900,
+    "max_auw_kg": 10.0,
+    "measured_auw_kg": null,
+    "propeller_guards_verified": false,
+    "gnss_navigation_disabled": true,
+    "external_networks_disabled": true,
+    "allow_reference_maze_in_sim": true,
+    "active_sim_arena_id": "airmouse_reference_v2_2",
+    "total_marks": 600,
+    "penalty_cap_marks": 150
   },
   "hardware": {
     "compute": {
@@ -90,6 +144,7 @@
       "power_module": "PM02",
       "esc_model": "T-Motor F55A Pro III 4-in-1",
       "esc_protocol": "DShot600",
+      "motor_model": "T-Motor F90 2806.5 KV1300",
       "battery_chemistry": "LiPo",
       "battery_cells": 6,
       "battery_capacity_mah": 10000,
@@ -205,5 +260,11 @@
     "storage_critical_pct": 95.0,
     "storage_path": "/",
     "thermal_zone_path": "/sys/class/thermal/thermal_zone0/temp"
+  },
+  "storage": {
+    "db_path": "logs/nidar_missions.db",
+    "export_dir": "logs/exports",
+    "backup_dir": "logs/backups",
+    "telemetry_log_interval_sec": 0.5
   }
 }

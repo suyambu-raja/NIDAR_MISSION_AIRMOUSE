@@ -1,6 +1,7 @@
-# NIDAR AirMouse — Raspberry Pi 5 (ARM64) Python Dependencies
+# NIDAR AirMouse — Shared Base Python Dependencies (RPi 5 ARM64 & Windows Dev)
 # Jetson/CUDA/TensorRT dependencies are excluded from this production profile.
-numpy>=1.24.0,<2.0.0
+numpy>=1.24.0,<2.0.0; python_version < "3.13"
+numpy>=2.1.0,<3.0.0; python_version >= "3.13"
 opencv-python-headless>=4.8.0
 PyYAML>=6.0.1
 aiohttp>=3.9.0

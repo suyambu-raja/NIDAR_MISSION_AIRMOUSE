@@ -8,7 +8,7 @@
 2. **Pixhawk Firmware & Parameter Configuration**: `config/ardupilot_params.param` (review-required candidate), `docs/pixhawk_6c_configuration_guide.md`.
 3. **GCS Monitoring & Communication Software**: `NIDAR-AIR-Mouse-GCS/` (`backend/server.py`, `communication/`, `frontend/`).
 
-## 2. Software Architecture & Updated Hardware
+## 2. Software Architecture & Updated Hardwarehttp://127.0.0.1:8080/
 - **Compute**: Raspberry Pi 5 (8GB RAM) + Raspberry Pi AI HAT+ (Hailo-8L, 13 TOPS)
 - **Thermal**: MLX90640 (`32x24` I2C `0x33` on bus `1`)
 - **Flight Controller & Power**: Holybro Pixhawk 6C + PM02 + 6S 10000mAh LiPo + T-Motor F55A Pro III 4-in-1 ESC

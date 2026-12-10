@@ -29,6 +29,8 @@ class RadioInterface(abc.ABC):
         self.reconnect_attempts: int = 0
         self.rejected_video_packets: int = 0
         self.last_packet_time: float = 0.0
+        self.configured_port: str = "virtual://sim_sik" if self.is_virtual else ""
+        self.last_error: Optional[str] = None
 
     @abc.abstractmethod
     async def connect(self) -> bool:
@@ -70,6 +72,9 @@ class RadioInterface(abc.ABC):
             link_state="CONNECTED" if self.is_connected else self.link_state,
             video_over_rf_supported=False,
             rejected_video_packets=self.rejected_video_packets,
+            configured_port=self.configured_port,
+            operating_profile="SIMULATION" if self.is_virtual else "HARDWARE",
+            last_error=self.last_error,
         )
 
 
@@ -103,7 +108,7 @@ class SimulatedRadioLink(RadioInterface):
         """Updates simulated RF distance from ground station antenna."""
         self._drone_distance = max(0.5, dist_meters)
         # Log-distance indoor RF path loss model: RSSI = P0 - 10*n*log10(d)
-        path_loss = 18.0 * (self._drone_distance / 20.0)
+        path_loss = 18.0 * (self._drone_distance / 15.0)
         noise = random.uniform(-2.5, 2.5)
         self.rssi_dbm = max(-115.0, min(-45.0, self.nominal_rssi - path_loss + noise))
 
@@ -160,11 +165,12 @@ class SerialRadioLink(RadioInterface):
             radio_type=radio_type,
             is_virtual=bool(getattr(transport, "is_virtual", False)),
         )
-        self.port = port
+        self.port = getattr(transport, "configured_port", None) or port
         self.baud = baud
         self.frequency_mhz = frequency_mhz
         self.tx_power_mw = tx_power_mw
         self.transport = transport
+        self.configured_port = self.port
         self._serial = None
         self._last_error: Optional[str] = None
 
@@ -177,8 +183,11 @@ class SerialRadioLink(RadioInterface):
                 self.rssi_dbm = -65.0
                 self.packet_loss_pct = 0.0
                 self.last_packet_time = time.time()
+                self._last_error = None
+                self.last_error = None
             else:
                 self._last_error = self.transport.last_error
+                self.last_error = self.transport.last_error
             return self.is_connected
         try:
             import serial
@@ -190,6 +199,7 @@ class SerialRadioLink(RadioInterface):
             return True
         except Exception as e:
             self._last_error = str(e)
+            self.last_error = str(e)
             print(f"[RadioLink] Hardware serial open failed ({self.port}): {e}")
             self.is_connected = False
             self.link_state = "DISCONNECTED"

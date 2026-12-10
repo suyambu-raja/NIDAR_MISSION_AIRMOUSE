@@ -102,7 +102,7 @@ NIDAR_AIRMOUSE_GCS/
 │       └── controls.js              # Mission action buttons & abort confirmation modal
 │
 ├── config/
-│   ├── config.json                  # Ports, grid size (20m x 20m), safety limits
+│   ├── config.json                  # Ports, AirMouse v2.2 grid (max 15m x 15m @ 1m), safety limits
 │   └── config_manager.py            # Typed dataclass config loader
 │
 ├── simulation/

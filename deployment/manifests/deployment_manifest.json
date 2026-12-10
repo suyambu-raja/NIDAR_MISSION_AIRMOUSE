@@ -1,0 +1,1334 @@
+{
+  "package_name": "nidar-airmouse-gcs-source-deployment",
+  "package_type": "SOURCE_AND_CONFIG_DEPLOYMENT_BUNDLE (excludes offline wheelhouse binaries and HEF weights)",
+  "generated_at": "2026-12-10T14:46:33Z",
+  "python_dev_verified": "3.13.8 (Windows)",
+  "rpi5_target_os": "UNRESOLVED: Ubuntu 22.04 LTS ARM64 (ROS 2 Humble / Python 3.10) vs Raspberry Pi OS Bookworm 64-bit (Python 3.11 + Docker)",
+  "excluded_artifacts": [
+    ".db",
+    ".db-shm",
+    ".db-wal",
+    ".env",
+    ".git",
+    ".log",
+    ".pyc",
+    ".pyo",
+    ".pytest_cache",
+    ".venv",
+    ".zip",
+    "__pycache__",
+    "bundles",
+    "logs",
+    "node_modules",
+    "wheelhouse"
+  ],
+  "total_files": 212,
+  "separated_archives": {
+    "windows_runtime_prep": {
+      "archive_path": "deployment/bundles/nidar_windows_runtime_prep_bundle.zip",
+      "file_count": 11,
+      "size_bytes": 12146,
+      "sha256": "2898f65fd6d64bede68d467bdaba51fe5b76cc08b02d36c0c106b0c051df6de1",
+      "wheelhouse_complete": false,
+      "note": "INCOMPLETE_OFFLINE_INSTALLER_PREP_ONLY: requires staging cp313-win_amd64 wheels cleanly."
+    },
+    "rpi5_arm64_prep": {
+      "archive_path": "deployment/bundles/nidar_rpi5_arm64_prep_bundle.zip",
+      "file_count": 13,
+      "size_bytes": 22182,
+      "sha256": "6e153dea688c9fcc986eff7f346a527716bb39d2a4c670bc6b9349525de7f5e0",
+      "target_verified": false,
+      "note": "ARM64 prep scripts & manifest; unverified on physical Raspberry Pi 5 target."
+    },
+    "ai_model_handoff": {
+      "archive_path": "deployment/bundles/nidar_ai_model_handoff_bundle.zip",
+      "file_count": 5,
+      "size_bytes": 11320,
+      "sha256": "c689fcb4e66215966c6b5d5e60e4bd56e316ac1e750e865c59d455d00f96cddf",
+      "hef_binary_included": false,
+      "note": "Read-only model inventory, validation tool & conversion workflow (no .pt/.onnx/.hef bundled)."
+    },
+    "qa_evidence": {
+      "archive_path": "deployment/bundles/nidar_qa_evidence_bundle.zip",
+      "file_count": 23,
+      "size_bytes": 75226,
+      "sha256": "ad49ffd0262f895ea112304347534c950385018543d55705b50f50d4c5c27b0c",
+      "stage_a_60s_verified": true,
+      "stages_b_c_d_status": "PENDING"
+    }
+  },
+  "files": [
+    {
+      "path": ".env.example",
+      "category": "root_metadata",
+      "size_bytes": 3328,
+      "sha256": "52cf922073ce535f5b640b1fc84c7fe28260bd015ba025e3f0e3b844263e55c3"
+    },
+    {
+      "path": "config/ardupilot_params.param",
+      "category": "configuration",
+      "size_bytes": 1621,
+      "sha256": "3f7e7da3c6eed4cc75b0dbfad25bba25e5ef7b599e855854542ee66cd0294984"
+    },
+    {
+      "path": "deployment/config/config.hardware.template.json",
+      "category": "deployment_tooling",
+      "size_bytes": 7748,
+      "sha256": "446b41c0009c34ef0d7b824f58c223a28653684cd76bb026332ca7ac9ba06ac6"
+    },
+    {
+      "path": "deployment/config/config.simulation.template.json",
+      "category": "deployment_tooling",
+      "size_bytes": 7766,
+      "sha256": "05681de12d2bf2d2ecee800a11f78b888ad7d2ea6e2b5a4a1185910f9ae99957"
+    },
+    {
+      "path": "deployment/config/Dockerfile.gcs",
+      "category": "deployment_tooling",
+      "size_bytes": 771,
+      "sha256": "3391a3e048301b2b76e359505fcecc3c08572d0b34030cf9d0e0ea4e7cd09f08"
+    },
+    {
+      "path": "deployment/diagnostics/rpi5_preflight_diag.py",
+      "category": "deployment_tooling",
+      "size_bytes": 3421,
+      "sha256": "47aa2843e9112ca4c79ef30d593a0b7087de576384caa2a6ad321ac717f31ddf"
+    },
+    {
+      "path": "deployment/models/verify_model_artifacts.py",
+      "category": "deployment_tooling",
+      "size_bytes": 8936,
+      "sha256": "01b7c8b38f802f704e3fc21d5f26e2e6807fdf42581772077dc9498788490591"
+    },
+    {
+      "path": "deployment/notices/THIRD_PARTY_NOTICES.md",
+      "category": "deployment_tooling",
+      "size_bytes": 2045,
+      "sha256": "fb9d0d11d64bd654e2e7a9155ecb5c4f9341d71450e55315ad76fcb920d086a2"
+    },
+    {
+      "path": "deployment/raspberry_pi/prepare_rpi5_env.sh",
+      "category": "deployment_tooling",
+      "size_bytes": 2193,
+      "sha256": "bde47635ba81d41fb374d20eaf60a5045e72df5b4b7590a28a00110a7e1b86dc"
+    },
+    {
+      "path": "deployment/raspberry_pi/start_rpi5_gcs.sh",
+      "category": "deployment_tooling",
+      "size_bytes": 1429,
+      "sha256": "b0b3881fe2ac3298c3c158ad254dccfc1ad9523ee9e12c13ce88b77a76cc07ad"
+    },
+    {
+      "path": "deployment/raspberry_pi/stop_rpi5_gcs.sh",
+      "category": "deployment_tooling",
+      "size_bytes": 981,
+      "sha256": "9e76cd0bc294452dd0ca5fb31a048951df8c7ee13e41e7125e578e41ce57e39d"
+    },
+    {
+      "path": "deployment/requirements/requirements-legacy-desktop.txt",
+      "category": "deployment_tooling",
+      "size_bytes": 156,
+      "sha256": "6e8a44cf3f8757e282b9c02b2cff38ff062bcc359dc825e7c9899f59632a3867"
+    },
+    {
+      "path": "deployment/requirements/requirements-rpi5-arm64.txt",
+      "category": "deployment_tooling",
+      "size_bytes": 2062,
+      "sha256": "3d41ec4d3e76fc8f12d2e760fdaff3a444faa888b06304ee64194a9293853979"
+    },
+    {
+      "path": "deployment/requirements/requirements-windows-dev.txt",
+      "category": "deployment_tooling",
+      "size_bytes": 134,
+      "sha256": "996f8d8c6d1aa56db6864768c4af12107b2a4899bc59e7c7854e862fabc080be"
+    },
+    {
+      "path": "deployment/requirements/requirements-windows-gcs.lock.txt",
+      "category": "deployment_tooling",
+      "size_bytes": 695,
+      "sha256": "cd7b0718e2e2c13fa7b10cdc740faddfcb059ff9024b3d35071f7311e0f0727c"
+    },
+    {
+      "path": "deployment/requirements/requirements-windows-gcs.txt",
+      "category": "deployment_tooling",
+      "size_bytes": 394,
+      "sha256": "7b3b9d1dcaf1d07727f6ac6ead1b7404f20d41c79dfbbfdf238e692654fc4873"
+    },
+    {
+      "path": "deployment/scripts/build_deployment_bundle.py",
+      "category": "deployment_tooling",
+      "size_bytes": 15845,
+      "sha256": "e1edfc26895cce9c9a9f109844221e762e7f47e2f5af4e8891dd50164c98f92a"
+    },
+    {
+      "path": "deployment/scripts/db_backup_restore.py",
+      "category": "deployment_tooling",
+      "size_bytes": 3540,
+      "sha256": "3695b33d3d83640fc129e2f87d0f604e7869be21698ea4ee609af4c788e6a97c"
+    },
+    {
+      "path": "deployment/windows/install_windows_offline.ps1",
+      "category": "deployment_tooling",
+      "size_bytes": 1871,
+      "sha256": "50b4391a15f0e13456b95790c3dc39c59e8b02a61905e78ff908f0985331cd81"
+    },
+    {
+      "path": "deployment/windows/start_windows_gcs.ps1",
+      "category": "deployment_tooling",
+      "size_bytes": 830,
+      "sha256": "c48e161060dcb3c2272e561676d903e1836dda71fed0a77e2700360aecc2cb5d"
+    },
+    {
+      "path": "docker-compose.yml",
+      "category": "root_metadata",
+      "size_bytes": 3493,
+      "sha256": "9cd785efa2eccef60ee8f3f0846394d41da3f795caf60255fd57c4d1ec20d475"
+    },
+    {
+      "path": "docker-entrypoint.sh",
+      "category": "root_metadata",
+      "size_bytes": 762,
+      "sha256": "3da09ab9e9e90c77f0c2f585a230043b5919dd77768473f719f5e92b07d037a5"
+    },
+    {
+      "path": "Dockerfile",
+      "category": "root_metadata",
+      "size_bytes": 3412,
+      "sha256": "c7669afae1acb9134fd844780531979af3e3b7898c1644cabfce14acfa5598a4"
+    },
+    {
+      "path": "Dockerfile.dev",
+      "category": "root_metadata",
+      "size_bytes": 870,
+      "sha256": "7e194ae16168b04658dfbfbc2f7bd0e2f44af9859de95aba23b85e84d1ef01e7"
+    },
+    {
+      "path": "docs/architecture.md",
+      "category": "documentation",
+      "size_bytes": 7070,
+      "sha256": "11251760aec2dd01e0c09a82cc3035c743f3e00a9085d1907da1158e253390cd"
+    },
+    {
+      "path": "docs/BENCH_TEST_CHECKLIST.md",
+      "category": "documentation",
+      "size_bytes": 807,
+      "sha256": "dc7d52dd3bb0e1b7b48dbd169c063381f8b9c21b17aae81d7d4cc3714b8b08ee"
+    },
+    {
+      "path": "docs/conflict_resolution_report.md",
+      "category": "documentation",
+      "size_bytes": 7076,
+      "sha256": "943adf8830222f6eff5b2232724edeccbd54ffb6a298283b60ca77591f1e13a0"
+    },
+    {
+      "path": "docs/coordinate_frames.md",
+      "category": "documentation",
+      "size_bytes": 2702,
+      "sha256": "7a007ac94f8d9cf06a102d78b5431208d248e93be0dec4b6a313d6dfe744013b"
+    },
+    {
+      "path": "docs/DEPLOYMENT_GUIDE.md",
+      "category": "documentation",
+      "size_bytes": 783,
+      "sha256": "201802c86d2934e39f11de8012dc07d7c88b2a0e88e0304ca720ace1df364387"
+    },
+    {
+      "path": "docs/FINAL_HARDWARE_INTEGRATION_HANDOFF.md",
+      "category": "documentation",
+      "size_bytes": 5118,
+      "sha256": "ae323d3ea68a7be2fd3ba2444e0d26e91df79c394f25213db1a0e5b495ab0a21"
+    },
+    {
+      "path": "docs/FINAL_ROS_GCS_INTERFACE_HANDOFF.md",
+      "category": "documentation",
+      "size_bytes": 4405,
+      "sha256": "8950563e25b961f003b63c6d82c60c7401004d022397f808d706b4a441474b49"
+    },
+    {
+      "path": "docs/FINAL_RULEBOOK_COMPLIANCE_MATRIX.md",
+      "category": "documentation",
+      "size_bytes": 6343,
+      "sha256": "bef0921d9d8d3945f8cc1295615d14b0d2a331c32f4e01f74425c72e03cbe67f"
+    },
+    {
+      "path": "docs/FINAL_SOFTWARE_ARCHITECTURE.md",
+      "category": "documentation",
+      "size_bytes": 3982,
+      "sha256": "793a30d92139834a0299e3444a35c4e81b16a39be8115bc3d95e31c75358102b"
+    },
+    {
+      "path": "docs/final_system_architecture.md",
+      "category": "documentation",
+      "size_bytes": 5719,
+      "sha256": "3fc4e11b305acfea59fece3227f48b1880610797457fca9b2f261d877fa84f7d"
+    },
+    {
+      "path": "docs/FINAL_TESTING_AND_ACCEPTANCE_CHECKLIST.md",
+      "category": "documentation",
+      "size_bytes": 3688,
+      "sha256": "2df4758df6893e0b82d0a05c02e727444351d4e061d31664c524003e263e43e1"
+    },
+    {
+      "path": "docs/FINAL_TESTING_CHECKLIST.md",
+      "category": "documentation",
+      "size_bytes": 3173,
+      "sha256": "39ccd701565bc385782d77d01cae7eb81be6d420f164d2f6cb0a61b5b49056ac"
+    },
+    {
+      "path": "docs/first_hardware_connection_checklist.md",
+      "category": "documentation",
+      "size_bytes": 2131,
+      "sha256": "7ea2c1d9a7cac9b105897a84b9c466b2aeb576d17c9d32909bb5da2df3d0d0cf"
+    },
+    {
+      "path": "docs/gcs_command_contract.md",
+      "category": "documentation",
+      "size_bytes": 3541,
+      "sha256": "729fbfdec8d685d31fe1a7086610d4e013f79215ad5c5ef57c913b53308a73d4"
+    },
+    {
+      "path": "docs/gcs_command_traceability.md",
+      "category": "documentation",
+      "size_bytes": 4128,
+      "sha256": "c1769ca0bf30e87e3221b6e40fc2b8f6acf706b9ae82f02a884ed55cb63495d2"
+    },
+    {
+      "path": "docs/gcs_data_flow.md",
+      "category": "documentation",
+      "size_bytes": 5052,
+      "sha256": "17b8f6a6f88b8249696c7f099c34039e61667d4fdb93b6566ff1e641943e272e"
+    },
+    {
+      "path": "docs/hailo8l_model_workflow.md",
+      "category": "documentation",
+      "size_bytes": 6335,
+      "sha256": "64276fdbc49d1718cebfb2cbed831c480707f16c1e5c6fdbd4915bb0d3de5f72"
+    },
+    {
+      "path": "docs/HARDWARE_CONNECTION_GUIDE.md",
+      "category": "documentation",
+      "size_bytes": 767,
+      "sha256": "f62c7266878f9ce2148927c0b81e41b2591605b54e034ea5fe288a24e08ac379"
+    },
+    {
+      "path": "docs/HARDWARE_INTEGRATION_HANDOFF.md",
+      "category": "documentation",
+      "size_bytes": 2811,
+      "sha256": "91e54f8c12d8a8cc79fd77033e4b3a05febc07897b4ce48bc403067a48940f7c"
+    },
+    {
+      "path": "docs/hardware_integration_status.md",
+      "category": "documentation",
+      "size_bytes": 3614,
+      "sha256": "7c9f0479506ce3a4d86afe508f2e2e367b3c1b0a2c67d7a4831e275ac5c10d60"
+    },
+    {
+      "path": "docs/HARDWARE_VALIDATION_PENDING.md",
+      "category": "documentation",
+      "size_bytes": 885,
+      "sha256": "27aafa3c6d4ce583fb42e918a41e4f24cd4bde1ff1fc850519f74d61fbbde85b"
+    },
+    {
+      "path": "docs/integration_test_report.md",
+      "category": "documentation",
+      "size_bytes": 6194,
+      "sha256": "123d4f7ca63864a2aed97fb607bbc1f4ec873e445bbd061433c7a910d6090f2e"
+    },
+    {
+      "path": "docs/interfaces.md",
+      "category": "documentation",
+      "size_bytes": 30976,
+      "sha256": "e982261d37923686a8edf6d0a90067333b5e1b3bcfd95e57cd23a577b600a8ec"
+    },
+    {
+      "path": "docs/nidar_m2_gcs_requirements_matrix.md",
+      "category": "documentation",
+      "size_bytes": 9830,
+      "sha256": "e97e87fea8ca1316bd66a10b506d4fb1b36b475f9994c540f47b7f098e58230c"
+    },
+    {
+      "path": "docs/nidar_m2_integration_coverage.md",
+      "category": "documentation",
+      "size_bytes": 3018,
+      "sha256": "0134fe6851b6ff8bdf44a6c314a8c6c14b495dfff90b79364081c2baa2072e02"
+    },
+    {
+      "path": "docs/nidar_m2_software_inventory.md",
+      "category": "documentation",
+      "size_bytes": 4790,
+      "sha256": "e1fe899d156ecad1bff312f010cd9f54f54821a63dc8cfbe3b243fb40bc3d433"
+    },
+    {
+      "path": "docs/node_responsibility_matrix.md",
+      "category": "documentation",
+      "size_bytes": 3428,
+      "sha256": "6704dc69c8da35ca3bc0397347f32ad7cdb4552a2b17cabe86d6bb55a5cb3a9d"
+    },
+    {
+      "path": "docs/OFFLINE_INSTALLATION_GUIDE.md",
+      "category": "documentation",
+      "size_bytes": 2475,
+      "sha256": "25c455f21d5dd7290a718865230d16432b0e38febecb0480b96f3392a2b8d7a3"
+    },
+    {
+      "path": "docs/PHYSICAL_HARDWARE_INTEGRATION_REVIEW.md",
+      "category": "documentation",
+      "size_bytes": 3205,
+      "sha256": "0917fdb10e10699a1464ae391a5818b43be332f142c724b818b20dfb39aeee68"
+    },
+    {
+      "path": "docs/pixhawk_6c_configuration_guide.md",
+      "category": "documentation",
+      "size_bytes": 2478,
+      "sha256": "8435e4195bf629969a47b992f44b8dd513e05e538a79e242ea8a64aec998ad66"
+    },
+    {
+      "path": "docs/RASPBERRY_PI5_DEPLOYMENT.md",
+      "category": "documentation",
+      "size_bytes": 2931,
+      "sha256": "1b726b915ef77448700a0d8457d4c406c73cd793b035e7f3f5760fe0adb20731"
+    },
+    {
+      "path": "docs/raspberry_pi_5_setup.md",
+      "category": "documentation",
+      "size_bytes": 4057,
+      "sha256": "8051d72cc96421b999a34b7587e9fa95d6b07565017f93216c570e40fa702b01"
+    },
+    {
+      "path": "docs/RELEASE_NOTES.md",
+      "category": "documentation",
+      "size_bytes": 2375,
+      "sha256": "929982314f4ad8eff4f83f367c0145941b1967898be67a2f95bf37b3c4b8b964"
+    },
+    {
+      "path": "docs/REMAINING_BLOCKERS.md",
+      "category": "documentation",
+      "size_bytes": 2934,
+      "sha256": "6de8ce81d7eaf45d952ac3515d387813f543f8631d78458c45192cf5ddaffd05"
+    },
+    {
+      "path": "docs/ros2_topic_contract.md",
+      "category": "documentation",
+      "size_bytes": 3986,
+      "sha256": "aa8b22f363a6a69dc6602323bf1c404805ddf4d27accefbbf8050d56cf2b7a40"
+    },
+    {
+      "path": "docs/SOFTWARE_ARCHITECTURE.md",
+      "category": "documentation",
+      "size_bytes": 3391,
+      "sha256": "b5332d2adc7af932cfb4bddfdaebc11e33abece3eee96116924f493b86f4800e"
+    },
+    {
+      "path": "docs/SOFTWARE_TEST_REPORT.md",
+      "category": "documentation",
+      "size_bytes": 901,
+      "sha256": "99a7be3866ffeaea8b4b07a12886742303a73e7d1cb7a2d54c1f46f881b71677"
+    },
+    {
+      "path": "docs/survivor_data_model.md",
+      "category": "documentation",
+      "size_bytes": 4918,
+      "sha256": "10e8fed62b8d4082a03e920f6a1ec39d027900d9bcd0d252fd664ac454e79e5b"
+    },
+    {
+      "path": "docs/TASK26_FINAL_SOFTWARE_VALIDATION.md",
+      "category": "documentation",
+      "size_bytes": 2414,
+      "sha256": "6a73eef7e74eab37610d28c715ae12c6cda46f6b5542344e88fc6c499eafe038"
+    },
+    {
+      "path": "docs/TASK27_FINAL_DEPLOYMENT_REPORT.md",
+      "category": "documentation",
+      "size_bytes": 4988,
+      "sha256": "d41c209f6ebd6a8d2e0b2b5545bb690d4bb3f3a4cb0d591a30f76f873f6b0e1e"
+    },
+    {
+      "path": "docs/TASK28_SITL_CONNECTIVITY_REPORT.md",
+      "category": "documentation",
+      "size_bytes": 7981,
+      "sha256": "b8efc3453d7d4c251b49612e2787d15034f500dfb6d9925172073b10fa5195de"
+    },
+    {
+      "path": "docs/TASK34_FINAL_OFFLINE_DEPLOYMENT_REPORT.md",
+      "category": "documentation",
+      "size_bytes": 11264,
+      "sha256": "8050d5ad5fd4f4c16b743b62913df955d2d92c5da34df9a1770ea5b82e69e46f"
+    },
+    {
+      "path": "docs/TASK35_FINAL_SOFTWARE_READINESS_REPORT.md",
+      "category": "documentation",
+      "size_bytes": 8753,
+      "sha256": "677138fac7a26a5139e9bc57b933854047c2e5b861af9264f1fc739dae51e9a3"
+    },
+    {
+      "path": "docs/telemetry_schema.md",
+      "category": "documentation",
+      "size_bytes": 4840,
+      "sha256": "f9e9c734fcdd13b65ca6e4b668f4dfd6d06da176d02f8f79da150a85bd3925da"
+    },
+    {
+      "path": "docs/WINDOWS_GCS_INSTALLATION.md",
+      "category": "documentation",
+      "size_bytes": 2541,
+      "sha256": "dbbc3c9f0109aff930193ce7139aa66fc421fff1d5e474148279d525534d7fd5"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/.gitignore",
+      "category": "gcs_production_python",
+      "size_bytes": 237,
+      "sha256": "d55b2c5d859f83fcc438485c6b541db6e11f80231ec5a88d4672373c2ef210f9"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/backend/__init__.py",
+      "category": "gcs_production_python",
+      "size_bytes": 919,
+      "sha256": "6f18623be853cb23aa8524857fc57fc3ba28d9396e86dd00c0a83a82f0bb19cc"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/backend/calibration_readiness.py",
+      "category": "gcs_production_python",
+      "size_bytes": 40938,
+      "sha256": "3304807c17db851fe45b9f34d41a7f368430a24b578eb3964a4a1dde88efe7fb"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/backend/competition_engine.py",
+      "category": "gcs_production_python",
+      "size_bytes": 48641,
+      "sha256": "0ef94a8b00157971e973033e32a33b50b190ec34d5227f774d22e93ff595a415"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/backend/hardware_health.py",
+      "category": "gcs_production_python",
+      "size_bytes": 34783,
+      "sha256": "4413af2ebf8bd3eb6e9cf03b41153e299a45da04d699152bda6463cb1194c3b8"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/backend/message_queue.py",
+      "category": "gcs_production_python",
+      "size_bytes": 17162,
+      "sha256": "9a1e74ddf951f67dd7ddde209dc48b3b05768a09f0ba86a0521e23ad517f656c"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/backend/mission_planner_service.py",
+      "category": "gcs_production_python",
+      "size_bytes": 33522,
+      "sha256": "01761d0032e1f30ee433081e6457357480aa361220ec8c1ff992b81fb825771b"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/backend/radio_manager.py",
+      "category": "gcs_production_python",
+      "size_bytes": 9171,
+      "sha256": "0327a1ab49c7ea6438012baf087a0baaebc6c32776ceb1f7e2b51589efde6859"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/backend/replay_service.py",
+      "category": "gcs_production_python",
+      "size_bytes": 33278,
+      "sha256": "07499608435fe1afc6d4baf9ed72ef3bbad0dd55d689b40af557bd300379d36d"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/backend/resource_monitor.py",
+      "category": "gcs_production_python",
+      "size_bytes": 9173,
+      "sha256": "8b9a604512495415cdcf3f2620dcc191f8b89c461209e02f2904c5715cf94141"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/backend/schemas.py",
+      "category": "gcs_production_python",
+      "size_bytes": 22166,
+      "sha256": "56e9e70df5c3108b42c3b5947915c14e0487ca206721e215fa25207e96afe6af"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/backend/server.py",
+      "category": "gcs_production_python",
+      "size_bytes": 211394,
+      "sha256": "8d16afda0f09ec95ed9ca452043218393aa0b43d688af5a91534cc448d149c68"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/backend/sik_rf_link.py",
+      "category": "gcs_production_python",
+      "size_bytes": 58260,
+      "sha256": "7fa09bda48efe573cd53450736e33fce1353b517a56b8f1a85a4d6dd280f8176"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/backend/survivor_engine.py",
+      "category": "gcs_production_python",
+      "size_bytes": 18665,
+      "sha256": "82b4cc448d63e93539e3b3a076f43f3a22b17f1d479d261582a413f8b65635a6"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/communication/__init__.py",
+      "category": "gcs_production_python",
+      "size_bytes": 315,
+      "sha256": "6e62acbc0cc1f4f1bb5b87edb62cc3c46cfa6bab3c36a253080590b83919ab47"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/communication/command_bridge.py",
+      "category": "gcs_production_python",
+      "size_bytes": 11460,
+      "sha256": "71be3507e66515e9a9fc6d6a9a2f0af9910d3b8957840c051a51432e1c09a272"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/communication/connection_manager.py",
+      "category": "gcs_production_python",
+      "size_bytes": 6889,
+      "sha256": "b2973e96b4f77e76ebad3143f851f6cd39796b04beeca53a4a2d4745713fff43"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/communication/mavlink_provider.py",
+      "category": "gcs_production_python",
+      "size_bytes": 7806,
+      "sha256": "f14738397a8c33d9afe7d793c2da3b0364c5fedbc7b8de2edb04f71d149b952c"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/communication/message_models.py",
+      "category": "gcs_production_python",
+      "size_bytes": 3523,
+      "sha256": "519770cd9d92732184cf1679da39ceebac3496e5b4cb26d7b4b1c522553f4b81"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/communication/ros2_bridge.py",
+      "category": "gcs_production_python",
+      "size_bytes": 22428,
+      "sha256": "1a55d0464dc39df9e50115a36da2cde8c7abd1cace6bebe39d2420832e684553"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/communication/ros2_contract.py",
+      "category": "gcs_production_python",
+      "size_bytes": 53455,
+      "sha256": "d139c8156a7db20ea88f5748434296da88483889360ffd213f06f71c8ddb1c13"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/communication/ros2_integration_manager.py",
+      "category": "gcs_production_python",
+      "size_bytes": 43253,
+      "sha256": "7313b123c45d1ff94bf8810b3b8b9310ae3738263b0bfb9280f70dd6b25567ed"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/communication/sitl_telemetry_provider.py",
+      "category": "gcs_production_python",
+      "size_bytes": 34033,
+      "sha256": "f19fc90a425944d164f722af0525f85820243a7fd50fbbce56680f4c03f5404e"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/communication/video_bridge.py",
+      "category": "gcs_production_python",
+      "size_bytes": 7536,
+      "sha256": "cca75ef8e3d08a838a1d09a8441ba856eda1ea6a88c701f721f84702299df5ae"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/config/__init__.py",
+      "category": "configuration",
+      "size_bytes": 749,
+      "sha256": "084037b68e2faec10b64847dde0737948379cb41cd42552036b6d219d3394ffb"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/config/config.json",
+      "category": "configuration",
+      "size_bytes": 7954,
+      "sha256": "1ea81d7cbfe91554df1001a7a97bb2097c7a88d9a07f9806f3b0d964f2ea80eb"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/config/config_manager.py",
+      "category": "configuration",
+      "size_bytes": 30020,
+      "sha256": "69427c50e43945ce9bd223784356f971db9b5b862ac410eae26d75150bddf8be"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/docs/TASK28_2_AIRMOUSE_RULEBOOK_COMPLIANCE.md",
+      "category": "gcs_production_python",
+      "size_bytes": 4895,
+      "sha256": "0308095e6af57d4b7805f44afcf0fda143719a23f17c2585c598fd321d565a70"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/docs/TASK28_3_FINAL_COMPETITION_VALIDATION.md",
+      "category": "gcs_production_python",
+      "size_bytes": 6429,
+      "sha256": "7d6ab856223526d00aad5e8c8a724a92828bf20fc62b18414b788ee996e2c6a3"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/docs/TASK29_SITL_TELEMETRY_INTEGRATION.md",
+      "category": "gcs_production_python",
+      "size_bytes": 7887,
+      "sha256": "c01c3e208b0896bac47eaed56e8bab4899f513b1a16f61cd89431ff59a529b59"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/docs/TASK30_GAZEBO_SITL_INTEGRATION.md",
+      "category": "gcs_production_python",
+      "size_bytes": 8888,
+      "sha256": "c8bfac68a634a007eb43a0a62d672192569a4fc988731c39dce9c03adc0b5b91"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/docs/TASK31_ROS_GCS_INTERFACE_INTEGRATION.md",
+      "category": "gcs_production_python",
+      "size_bytes": 8427,
+      "sha256": "2cf424804c027e704ae76996f048897f98ea807ee6912b7485a6848ede6269a3"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/docs/TASK32_END_TO_END_INTEGRATION_REPORT.md",
+      "category": "gcs_production_python",
+      "size_bytes": 14733,
+      "sha256": "806a559c1b9e04b608dc843fcd9448e5c1f009d211f53e537d3e03d5b14d5070"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/docs/TASK33_ENDURANCE_RELIABILITY_REPORT.md",
+      "category": "gcs_production_python",
+      "size_bytes": 12424,
+      "sha256": "b81d70dae9ba7b2bb146b6c89d63dccf64f3195f3268cdf63e6ecf47ca6d8926"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/frontend/css/styles.css",
+      "category": "gcs_frontend_asset",
+      "size_bytes": 45299,
+      "sha256": "6c38cd56b07166bc48b178bc11707a6c55f77e737f19d227b8e6a692ca35724e"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/frontend/index.html",
+      "category": "gcs_frontend_asset",
+      "size_bytes": 93924,
+      "sha256": "d00d279bbe4d44ac354076d8ba59a0e759b608b3212457d0c8d1953d71f76c4d"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/frontend/js/app.js",
+      "category": "gcs_frontend_asset",
+      "size_bytes": 10867,
+      "sha256": "b88b6ccda64ab6bf0a7a7676ca6d99bab1a6ec6f0b506491e2845c9ea0363951"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/frontend/js/camera_view.js",
+      "category": "gcs_frontend_asset",
+      "size_bytes": 2769,
+      "sha256": "a297d7310d73a69c9760e022f157f1d46739b4de13378ea2f8abaf770ac699ce"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/frontend/js/controls.js",
+      "category": "gcs_frontend_asset",
+      "size_bytes": 108998,
+      "sha256": "d20aa9902f97c9a2555401c28cb98912dce238ab8c7d2e20a7ed6bbfbb2b1e4c"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/frontend/js/event_log.js",
+      "category": "gcs_frontend_asset",
+      "size_bytes": 2173,
+      "sha256": "c5d455b23b5fe1b833a48660efc8e603c698fab1e28ed992bf806c22bf0138a4"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/frontend/js/history_manager.js",
+      "category": "gcs_frontend_asset",
+      "size_bytes": 15953,
+      "sha256": "3d15e608c5d0e2ad2c2cd07d5c3660c24554936ee0fa8e9985af53737953a583"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/frontend/js/map_renderer.js",
+      "category": "gcs_frontend_asset",
+      "size_bytes": 39685,
+      "sha256": "fd4fc8dee642bab8fbbbb8e1c0ba75cfae3aab8c6cfc70822a80cca1f12e6bde"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/frontend/js/mission_planner_features.js",
+      "category": "gcs_frontend_asset",
+      "size_bytes": 49279,
+      "sha256": "a88f1cf5dd4159ec4df4dc651732b2579f4e3e35e721bb709171242882b64d8c"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/frontend/js/radio_view.js",
+      "category": "gcs_frontend_asset",
+      "size_bytes": 6486,
+      "sha256": "cca8926bd4c8c2d725f8bc9408e2abbf504ca7ca4638a8133815adf4bb3c82c6"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/frontend/js/replay_manager.js",
+      "category": "gcs_frontend_asset",
+      "size_bytes": 16730,
+      "sha256": "bebc0047e5a7264ab5bedee99439a1434e89e639320d352d7a6d5835a452ba43"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/frontend/js/survivor_manager.js",
+      "category": "gcs_frontend_asset",
+      "size_bytes": 10606,
+      "sha256": "4fa097853fd7341716b0c32445dd669357b9895a91a4a3d97e3d2f917ffb3abe"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/frontend/js/telemetry_view.js",
+      "category": "gcs_frontend_asset",
+      "size_bytes": 39658,
+      "sha256": "ff38c15982f37741243a22224e34759558d6e1c77cae8bf1203fb1860b167f87"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/frontend/js/ws_client.js",
+      "category": "gcs_frontend_asset",
+      "size_bytes": 3472,
+      "sha256": "b4e87186cba41ba3c84347e2e2643fde0bbb3e2bae91f4edb93f127be801296f"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/logging_system/__init__.py",
+      "category": "gcs_production_python",
+      "size_bytes": 170,
+      "sha256": "949ab4b1f1bcc057a6a426fcd72c22ba1e0d17589c85cde50c9afd1ec4a963c4"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/logging_system/BACKUP_AND_RECOVERY.md",
+      "category": "gcs_production_python",
+      "size_bytes": 1975,
+      "sha256": "d3729c4664f6abead6dc1dcc37fa0d2b939b98933c8a43a1deb9cbf825f3fcef"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/logging_system/log_exporter.py",
+      "category": "gcs_production_python",
+      "size_bytes": 23975,
+      "sha256": "9e0c1f4584ffb7368489276d0f8799d28dc3ee6f2c4253161a1b64020d61ecfa"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/logging_system/mission_logger.py",
+      "category": "gcs_production_python",
+      "size_bytes": 88486,
+      "sha256": "1a2822fade76460bf1b484f5aefcaefd5bd56f153e72a2370ca54edf510ebbce"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/main.py",
+      "category": "gcs_production_python",
+      "size_bytes": 6720,
+      "sha256": "0146df2615ec18a984f8073f2d3559cef5ffafae79a6fa644556f7114f61dce6"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/mapping/__init__.py",
+      "category": "gcs_production_python",
+      "size_bytes": 237,
+      "sha256": "4b337081c0733ba776c421c9511ef5096b56456210f7e1beb22133129cb88600"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/mapping/grid_manager.py",
+      "category": "gcs_production_python",
+      "size_bytes": 9273,
+      "sha256": "de3ba6cb0343427fc46b6cc1446e00574524d52388ae8ed08c1b808423c0c2ab"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/mapping/map_provider.py",
+      "category": "gcs_production_python",
+      "size_bytes": 1516,
+      "sha256": "255ad9f17e182cefae3e5cc3de7eef077795621578a49d8601d47b305f3fd317"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/mapping/occupancy_grid.py",
+      "category": "gcs_production_python",
+      "size_bytes": 5777,
+      "sha256": "f5e1fe95ea890d45b69577000846daab44cab910f077983431c3f5c40ef5580b"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/mission/__init__.py",
+      "category": "gcs_production_python",
+      "size_bytes": 352,
+      "sha256": "3c1753dbdbb326da9f2d7876895acb30722b31e61a99f58e8d7e1c013062174e"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/mission/mission_manager.py",
+      "category": "gcs_production_python",
+      "size_bytes": 6873,
+      "sha256": "b7afc80256a41b6930c1a784eafac6975c9392d132e655a00242e57fb0789cf7"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/mission/mission_state.py",
+      "category": "gcs_production_python",
+      "size_bytes": 2885,
+      "sha256": "30adea13d1bf58182dcd36f86c6501e29d16b098ce433f5e6881e758405d5b45"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/mission/safety_manager.py",
+      "category": "gcs_production_python",
+      "size_bytes": 5369,
+      "sha256": "e4b122d5d8f9e01ebe90cf2c3bf911c215484fd3e789cb467fd42f25f58278ef"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/README.md",
+      "category": "gcs_production_python",
+      "size_bytes": 8251,
+      "sha256": "2e5d3acdfadf84f983cab02916362d5944616d843de2b748ec71050320f0d738"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/requirements.txt",
+      "category": "gcs_production_python",
+      "size_bytes": 600,
+      "sha256": "ec2d1a503dab7af5e3c70d5ff99ad83b7845e66a70aac4fc0be0aeeda355a85e"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/simulation/__init__.py",
+      "category": "gcs_production_python",
+      "size_bytes": 680,
+      "sha256": "2ed4177d70a0a1ddadd8419b97edeb9715f780a38551e00e34f92eaaafe8ed93"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/simulation/arena_geometry.py",
+      "category": "gcs_production_python",
+      "size_bytes": 16118,
+      "sha256": "5ec9a4f56bf3d3a1696514e65ff784d5df389ce7178a8140d1bb052d35ce0012"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/simulation/arenas/airmouse_reference_v2_2.json",
+      "category": "gcs_production_python",
+      "size_bytes": 24567,
+      "sha256": "48cbe3caadf7244a300595edc3805b69d7b27d60d8a38648be18f1bf8f8c31bc"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/simulation/arenas/airmouse_reference_v2_2_overlay.png",
+      "category": "gcs_production_python",
+      "size_bytes": 777472,
+      "sha256": "6e727272955fd71f48c7d50ca9c7061f7cf2546777a4586292139103ce901d19"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/simulation/arenas/geometry_manifest.json",
+      "category": "gcs_production_python",
+      "size_bytes": 5539,
+      "sha256": "d65e04532a0548f2fcdbe329bbe9b9ff7a91021b78e44107a97c7e40812e6f20"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/simulation/e2e_harness.py",
+      "category": "gcs_production_python",
+      "size_bytes": 12707,
+      "sha256": "dee6a183c236ee64c80799aa8069a8b3781e0a99dfffbbf5e73450c6bdf9aa4d"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/simulation/mock_ros_fixture.py",
+      "category": "gcs_production_python",
+      "size_bytes": 21508,
+      "sha256": "8f365a1cfc823c38fafbb28f6ec151f04d4f108ebf0a3a6e272537047e89c084"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/simulation/simulated_map.py",
+      "category": "gcs_production_python",
+      "size_bytes": 7068,
+      "sha256": "772b8fd61d5cdccd504e9c1aa85dd74dfceea19769bc39937f0228184d6b5f06"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/simulation/simulated_survivors.py",
+      "category": "gcs_production_python",
+      "size_bytes": 3295,
+      "sha256": "3552cbe9ee723a605317d4843eac1de267e51f77caec9aa4724d2c4206de24d9"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/simulation/simulated_telemetry.py",
+      "category": "gcs_production_python",
+      "size_bytes": 14709,
+      "sha256": "864f64c16794d40f59019f80235b6bfce6586d66568dd470319721b30fc6eb60"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/simulation/simulated_video.py",
+      "category": "gcs_production_python",
+      "size_bytes": 9386,
+      "sha256": "3b70febd719e6e88d712e5f4019029bc5310fc7f89eb13409fb00f8d434b46fd"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/simulation/simulator_engine.py",
+      "category": "gcs_production_python",
+      "size_bytes": 7118,
+      "sha256": "c958d449b0cc39fc5bc9371dfc23396ced6fec82fddf8da0072377e3bda2e92d"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/__init__.py",
+      "category": "test_suite",
+      "size_bytes": 47,
+      "sha256": "4d95fd0e5704884565f4605d06efbab2bad04348a56af7bd101db8b8289b9057"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_backend_commands.py",
+      "category": "test_suite",
+      "size_bytes": 5326,
+      "sha256": "9e5058afbf8054bdff55ba6aafa8a13bd984f4dc234750f0bdee1f302dea022a"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_backend_server.py",
+      "category": "test_suite",
+      "size_bytes": 1770,
+      "sha256": "75ba14ea63b2b08a711da479bf63fd5cbb208c43625a462ab45fb6ce8a851ea0"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_buffer_stress.py",
+      "category": "test_suite",
+      "size_bytes": 1296,
+      "sha256": "2992d699f1521a3e614c2651258e27bf787a206bb777680711d1a77e0bb1c8cb"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_end_to_end_integration.py",
+      "category": "test_suite",
+      "size_bytes": 12406,
+      "sha256": "37f5d85089b5079084b4b6a13518b48b092b87b4a5e87a679035d0d17080aeba"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_gcs_hardware_compat.py",
+      "category": "test_suite",
+      "size_bytes": 6497,
+      "sha256": "dc9fbd3905039e48886163d2b6b1e2ba49fe907d651371537f31721ebf6c2fd6"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_grid_manager.py",
+      "category": "test_suite",
+      "size_bytes": 1621,
+      "sha256": "173934eeaccb862852e26b012aadd53392a0fd42f92be8ea9b6bf2e36f54a5c2"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_hardware_config.py",
+      "category": "test_suite",
+      "size_bytes": 6903,
+      "sha256": "2e352387c0bdc101ccd91d9f5c649bf36b9cd20554a5c2dc9f0157457eaa2a60"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_message_queue.py",
+      "category": "test_suite",
+      "size_bytes": 1051,
+      "sha256": "cf1b08130578ed77259cb9d8f7ecc36141a0ac47c20d361b54dd6745365b97c0"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_mission_planner_full.py",
+      "category": "test_suite",
+      "size_bytes": 7575,
+      "sha256": "9f9d1007402e9043543e0f2e5ca6e7234160d1ccf61e145d646c87db0ebda603"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_new_gcs_features.py",
+      "category": "test_suite",
+      "size_bytes": 5627,
+      "sha256": "5d976135b9b8de5805b4dc3a2eae0e4fdab2518808d2c302284969296c9bfef0"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_radio_manager.py",
+      "category": "test_suite",
+      "size_bytes": 892,
+      "sha256": "ab08d8774b60b2c19e975cb67a7c39fa36ea231144a897db92ca3f322cf0bf0d"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_ros2_integration.py",
+      "category": "test_suite",
+      "size_bytes": 12142,
+      "sha256": "2f0eb334d52147dfd6e8447302f0bb2e5133d6666993812bc0e00cff0b82f3b5"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_rpi5_compatibility.py",
+      "category": "test_suite",
+      "size_bytes": 4952,
+      "sha256": "f51e4189bcbffe2ded6a7470de3da60f6cb93bacae87087063fe86ddb7d14260"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_safety_manager.py",
+      "category": "test_suite",
+      "size_bytes": 1634,
+      "sha256": "82fdc93625e70c05bd11540d68111abd79d176ff7204a8e37b9692fd45bc4322"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_sik_rf_communication.py",
+      "category": "test_suite",
+      "size_bytes": 12663,
+      "sha256": "3d18d2b0142113b2ab61e7ad54d7957bea6b9d609aa3f9650db4ad8c60b48ff5"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_simulation_integration.py",
+      "category": "test_suite",
+      "size_bytes": 3081,
+      "sha256": "1da887c7c8f1de57c69d497e1dc8348350af2a5d3e3f14e2b02238c9ee34112f"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_state_machine.py",
+      "category": "test_suite",
+      "size_bytes": 1972,
+      "sha256": "e8fcce7c423078e84ce9c759972abe35e5794238ec2347510e68813e60c856a3"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_survivor_engine.py",
+      "category": "test_suite",
+      "size_bytes": 1344,
+      "sha256": "4d9672f0b6bb563e42d202136e9a47fe9b1a84bfc2874c5374ae9bae5d6241cb"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task09_e2e_simulation.py",
+      "category": "test_suite",
+      "size_bytes": 5459,
+      "sha256": "b562f2988590c70c6781255081b8d6decde066273040bdd91a4964ea5f082e94"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task18_security_and_state.py",
+      "category": "test_suite",
+      "size_bytes": 23318,
+      "sha256": "a6e403bdf734a2ed565f2fb6a113857d7d94510683972a1eef4c0601a8f5ee34"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task19_persistence_and_export.py",
+      "category": "test_suite",
+      "size_bytes": 21586,
+      "sha256": "48b4f92cd53f1e342a1ab3581c1671c833fcc4e9dc9794e0d867b78959db4114"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task20_hardware_health.py",
+      "category": "test_suite",
+      "size_bytes": 17680,
+      "sha256": "5c4317259d2c8a15598d5e7f41e93b1faed3760085802d38e09e7077b01ad773"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task21_survivor_integration.py",
+      "category": "test_suite",
+      "size_bytes": 30173,
+      "sha256": "f69933e521ab418716258c04409a9bdf4277ff9b233f60868a234d2e8695d5fd"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task22_rf_communication.py",
+      "category": "test_suite",
+      "size_bytes": 17027,
+      "sha256": "eef927754cef86e8cc603be191821fb3dc154f885bc98c3aa4c280e79e92bb76"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task23_mission_planner_config.py",
+      "category": "test_suite",
+      "size_bytes": 20269,
+      "sha256": "f134856a35d244d4c76cb4e65ca518d364652f135a9f5fd99b02ac5f7ec316b7"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task24_calibration_readiness.py",
+      "category": "test_suite",
+      "size_bytes": 18997,
+      "sha256": "46bb1a77fb85de67dc77db5621291c732a4ca6c86e4f293fea9f26a570aa9ede"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task25_mission_replay.py",
+      "category": "test_suite",
+      "size_bytes": 32452,
+      "sha256": "9a6494010ec8d3d533859947467a596195cc35956303a4f32620d9894702a913"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task26_system_qa.py",
+      "category": "test_suite",
+      "size_bytes": 24546,
+      "sha256": "b9326e9c4f08c3a57a150c7e4ace8bd902ce6ad1488d56b290e519799de24477"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task27_deployment.py",
+      "category": "test_suite",
+      "size_bytes": 9411,
+      "sha256": "c2c0fb58c69fb7b6cbe12d6f3135471d0861bce11150612c7261f3463241f1ae"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task28_2_airmouse_rulebook_compliance.py",
+      "category": "test_suite",
+      "size_bytes": 17443,
+      "sha256": "5ffeed345757fc7be06ee296a8f6a6b5050f3be8e6e2590c8e072a51d100b323"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task28_3_competition_validation.py",
+      "category": "test_suite",
+      "size_bytes": 24828,
+      "sha256": "6f2830461d63dd770ac853c9618485ba5d6c6b9d0d5b3f796c720378eea20946"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task28_sitl_connectivity.py",
+      "category": "test_suite",
+      "size_bytes": 10216,
+      "sha256": "1beddfce9f2065c913e549557463534f29a8e2766c9a5a896edd961e03ac688c"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task29_sitl_telemetry_integration.py",
+      "category": "test_suite",
+      "size_bytes": 21895,
+      "sha256": "2aceab3dfd471119ed9646077d945fba42378125bfca43b0b8c78d71af606378"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task30_gazebo_integration.py",
+      "category": "test_suite",
+      "size_bytes": 9227,
+      "sha256": "17a8e654e42a4f111efc0f2ab2987e975b2ef9e357096a211b942147bed08ed2"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task31_ros_gcs_interface.py",
+      "category": "test_suite",
+      "size_bytes": 21291,
+      "sha256": "df81937b395678a7135f7ff8bcc7a449cd1d85d51a5e0c01a5c88711cbd94527"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task32_end_to_end_integration.py",
+      "category": "test_suite",
+      "size_bytes": 34570,
+      "sha256": "a1484e23c7c7ad85d7aa8f03b4edc89b5bf70e540c7960424e943b1bf3c95971"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task33_endurance_reliability.py",
+      "category": "test_suite",
+      "size_bytes": 27575,
+      "sha256": "6daa694a8f8e85bb38c68c3be15baab7741a74c8f6a2e7350085add6082938da"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task34_offline_deployment.py",
+      "category": "test_suite",
+      "size_bytes": 10372,
+      "sha256": "9f414a08daccbae36c59c049b77cf79fe5b55f6ddb658e15f8bb0a07584ae453"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_task35_final_readiness.py",
+      "category": "test_suite",
+      "size_bytes": 6687,
+      "sha256": "035f531a72a2160bd17bebb66121b72afce14a7746719e587e2fce93db36fb8c"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/tests/test_webcam_provider.py",
+      "category": "test_suite",
+      "size_bytes": 3491,
+      "sha256": "dffbe1f46a67cd53c33bb2f376adca6f0b3740387e891ae605439b34d7b6049b"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/ui/__init__.py",
+      "category": "legacy_desktop_ui",
+      "size_bytes": 643,
+      "sha256": "21172be4dc0c505449cd87a186174d4de4564239dfc8578137a397aafd07f381"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/ui/bottom_widget.py",
+      "category": "legacy_desktop_ui",
+      "size_bytes": 7113,
+      "sha256": "000cda08bdeb80841371c8b0c5ad2be58b5629cc484ba9248ae32cddd3b5594c"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/ui/camera_widget.py",
+      "category": "legacy_desktop_ui",
+      "size_bytes": 4127,
+      "sha256": "ef5845307ac8f9c3d94b37586d4cc306209f502c3e32ce08cf4e82441b309fe6"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/ui/header_widget.py",
+      "category": "legacy_desktop_ui",
+      "size_bytes": 8775,
+      "sha256": "5709ee702a70fe56e1879ad89eefca42f767ace228b30693085c2e36070993b6"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/ui/log_dialog.py",
+      "category": "legacy_desktop_ui",
+      "size_bytes": 5467,
+      "sha256": "a719a86b7ceef2e1f53367d6bb2dc28d976e249b0d47d42562d75a69fd84c314"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/ui/main_window.py",
+      "category": "legacy_desktop_ui",
+      "size_bytes": 9027,
+      "sha256": "4fae1302e32dcc9a140d9dcb5da00de0f023a7c45336bc372725aab6ea186f64"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/ui/map_widget.py",
+      "category": "legacy_desktop_ui",
+      "size_bytes": 19074,
+      "sha256": "fa57e70c2dc1c0e229bf79f8e837779989da03fc627508c918a6ad20eeb92a34"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/ui/styles.py",
+      "category": "legacy_desktop_ui",
+      "size_bytes": 5144,
+      "sha256": "2d85ce20e68328ae34e6a96fb6b99b05d774e3a3bbfda335c9819095244540aa"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/ui/survivor_widget.py",
+      "category": "legacy_desktop_ui",
+      "size_bytes": 8114,
+      "sha256": "46080312019b6c32c6101468dfa52ae34c10d29ee7a135d1de01a4533dbb77e1"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/ui/telemetry_widget.py",
+      "category": "legacy_desktop_ui",
+      "size_bytes": 9008,
+      "sha256": "cc10254b331d7020f9db6215b18e6bfd1797e8175eca3771dfe970a8c5665dc3"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/vision/__init__.py",
+      "category": "gcs_production_python",
+      "size_bytes": 427,
+      "sha256": "1c6deed098731264487088959bdce37400c01a9e37ba762e932ca8653da17faa"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/vision/survivor_provider.py",
+      "category": "gcs_production_python",
+      "size_bytes": 848,
+      "sha256": "48d37626fd9042a97622904914caea724cb4829ab0096d904701b7de2a9807f2"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/vision/video_provider.py",
+      "category": "gcs_production_python",
+      "size_bytes": 3192,
+      "sha256": "5ca695662615ff538ddb52f1ec8523b8828541095ab280bc3e7292a6a7a2249e"
+    },
+    {
+      "path": "NIDAR-AIR-Mouse-GCS/vision/webcam_provider.py",
+      "category": "gcs_production_python",
+      "size_bytes": 9551,
+      "sha256": "ac1cd4eeab61de65d19fc3f87b6fddf98104d62f62cb4f75fcd9eb28ebaaff14"
+    },
+    {
+      "path": "pyproject.toml",
+      "category": "root_metadata",
+      "size_bytes": 824,
+      "sha256": "d35f0f7a353903a86c903c2277331754acd0db6f604aeb929ccf4da656a5b62f"
+    },
+    {
+      "path": "README.md",
+      "category": "root_metadata",
+      "size_bytes": 3201,
+      "sha256": "13b86c3f929522a48713823c831ebcef9e54c5bb0aedb2f398bbe00ec7f5839a"
+    },
+    {
+      "path": "requirements.txt",
+      "category": "root_metadata",
+      "size_bytes": 523,
+      "sha256": "bbe3673fd34b8a946e7142fbaf22236e8a55c8c0d6fabfc18a01cdbfc5d2ca55"
+    },
+    {
+      "path": "scripts/check_gcs_integration.py",
+      "category": "operations_script",
+      "size_bytes": 10690,
+      "sha256": "fc1596062466bb51a7e16be9b12b8d883673a3c2d3c60c0d0fdb32db4f835a6f"
+    },
+    {
+      "path": "scripts/collect_diagnostics.py",
+      "category": "operations_script",
+      "size_bytes": 1339,
+      "sha256": "24b8e5e30b509003c464ee52c2a0182e233fd632beda9a530bce1ed1a31ab1eb"
+    },
+    {
+      "path": "scripts/convert_yolov8_to_hailo_hef.sh",
+      "category": "operations_script",
+      "size_bytes": 7216,
+      "sha256": "6cc6a24d37b2e62ff3a2f64b6acc66a7bca71c29d241726715bbd3ec52e37cf4"
+    },
+    {
+      "path": "scripts/run_gcs_endurance_test.py",
+      "category": "operations_script",
+      "size_bytes": 23619,
+      "sha256": "2281190605bb5bb24333fd82a5cca867dcbb80b4fd38bbbd744d3f87fe0f2886"
+    },
+    {
+      "path": "scripts/start_nidar_gcs.ps1",
+      "category": "operations_script",
+      "size_bytes": 2008,
+      "sha256": "9006ba6045f25efd0d8b8415d0f634458e347aadfd262fa65e77b6dc99496508"
+    },
+    {
+      "path": "scripts/start_nidar_ros2.sh",
+      "category": "operations_script",
+      "size_bytes": 3918,
+      "sha256": "43e559e740d1d3f74fe21472a4e265268d4abb6b8ef3b6c71247ea8a0dc39d8a"
+    },
+    {
+      "path": "scripts/stop_nidar_ros2.sh",
+      "category": "operations_script",
+      "size_bytes": 1499,
+      "sha256": "0e3e64daf93cc9ff6dc133e8bb4394745d40b8b17430a4aea7b8f88a235f82e2"
+    },
+    {
+      "path": "scripts/verify_gazebo_sitl_env.py",
+      "category": "operations_script",
+      "size_bytes": 3777,
+      "sha256": "3b80462b027cb9cc0659b4ce7490307d1e1193355d8d500aed0f3784410612a4"
+    },
+    {
+      "path": "scripts/verify_hardware_sensors.py",
+      "category": "operations_script",
+      "size_bytes": 1677,
+      "sha256": "1f3172e6c3f84cf276980327c4b1a2a9209a72c3655c72a919e664f54e993e9e"
+    },
+    {
+      "path": "scripts/verify_sitl_connection.py",
+      "category": "operations_script",
+      "size_bytes": 13860,
+      "sha256": "4b614d1d3b867558cd5af5336adb7c0b3fe71c1620840182747f4f7e63a59cc9"
+    }
+  ]
+}

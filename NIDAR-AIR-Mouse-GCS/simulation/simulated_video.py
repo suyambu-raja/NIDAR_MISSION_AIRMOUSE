@@ -35,6 +35,7 @@ class DualSimulatedVideoGenerator:
         self._drone_yaw = 0.0
         self._altitude = 1.25
         self._active_target_in_view: Optional[Dict] = None
+        self._last_mlx_grid = np.full((24, 32), 45, dtype=np.uint8)
 
     def update_pose(self, x: float, y: float, yaw_deg: float, altitude: float, target_in_view=None):
         self._drone_x = x
@@ -137,6 +138,7 @@ class DualSimulatedVideoGenerator:
 
         # Apply MLX90640 thermal colormap (INFERNO) after simulating 32x24 sensor grid
         mlx_grid = cv2.resize(gray, (32, 24), interpolation=cv2.INTER_AREA)
+        self._last_mlx_grid = mlx_grid
         upscaled = cv2.resize(mlx_grid, (W, H), interpolation=cv2.INTER_CUBIC)
         thermal_bgr = cv2.applyColorMap(upscaled, cv2.COLORMAP_INFERNO)
 
@@ -166,6 +168,28 @@ class DualSimulatedVideoGenerator:
 
         _, buffer = cv2.imencode('.jpg', thermal_bgr, self.encode_params)
         return base64.b64encode(buffer).decode('utf-8')
+
+    def get_simulated_thermal_packet(self) -> Dict:
+        """Returns a simulated MLX90640 32x24 (24 rows x 32 cols) Celsius matrix packet."""
+        grid_u8 = self._last_mlx_grid if self._last_mlx_grid is not None else np.full((24, 32), 45, dtype=np.uint8)
+        temp_c = np.round(21.5 + (grid_u8.astype(float) / 255.0) * 15.3, 2)
+        cands = []
+        if self._active_target_in_view:
+            cands.append({
+                "candidate_id": 1,
+                "peak_temp_c": float(np.max(temp_c)),
+                "confidence": float(self._active_target_in_view.get("conf", 0.72)),
+                "uncertainty": 0.45,
+                "confirmed_human": False,
+                "classification": "heat_candidate",
+            })
+        return {
+            "timestamp": time.time(),
+            "is_simulation": True,
+            "sensor_verified": False,
+            "temperature_c": temp_c.tolist(),
+            "candidates": cands,
+        }
 
 
 class SimulatedVideoProvider(BaseVideoProvider):

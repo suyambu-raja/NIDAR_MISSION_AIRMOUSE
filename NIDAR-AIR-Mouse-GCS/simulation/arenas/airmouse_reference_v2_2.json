@@ -1,0 +1,1503 @@
+{
+  "arena_id": "airmouse_reference_v2_2",
+  "name": "NIDAR AirMouse Rulebook v2.2 Annexure 5 Reference Maze",
+  "usage_scope": "SIMULATION_AND_TRAINING_ONLY",
+  "competition_disclosure_warning": "Indicative training fixture only; never preload walls or survivor positions into COMPETITION mode.",
+  "source_document": "NIDAR-26-27-Rulebook-Ver_2_2.pdf",
+  "rulebook_version": "2.2",
+  "source_pdf_pages": [
+    47,
+    48
+  ],
+  "source_figures": [
+    "Annexure 5 Figure 1 (3D View)",
+    "Annexure 5 Figure 2 (Top View)"
+  ],
+  "coordinate_frame": "map",
+  "grid_naming_proposal": "PROPOSED_GCS_A1_O15_NOT_OFFICIALLY_MANDATED",
+  "arena_dimensions": {
+    "width_meters": 15.0,
+    "height_meters": 15.0,
+    "cell_size_meters": 1.0,
+    "num_cols": 15,
+    "num_rows": 15,
+    "min_corridor_width_m": 1.0,
+    "min_vertical_clearance_m": 2.4384,
+    "standard_room_size_m": 2.0,
+    "origin_x": 0.0,
+    "origin_y": 0.0
+  },
+  "launch_area": {
+    "label": "LAUNCH AREA",
+    "location": "external_outside_entry_exit",
+    "width_m": 0.6096,
+    "height_m": 0.6096,
+    "width_ft": 2.0,
+    "height_ft": 2.0,
+    "center_x_m": 0.5,
+    "center_y_m": -0.55,
+    "bounds_m": {
+      "min_x": 0.1952,
+      "max_x": 0.8048,
+      "min_y": -0.8548,
+      "max_y": -0.2452
+    },
+    "inferred_note": "Figure 2 shows the 2ft x 2ft green launch square centered just outside the bottom-left A1 entry/exit opening; exact offset outside the perimeter is inferred schematically."
+  },
+  "gcs_jury_zone": {
+    "label": "GCS / Jury",
+    "center_x_m": 0.7,
+    "center_y_m": -1.45,
+    "inferred_note": "Schematic illustration position below the launch area outside the arena."
+  },
+  "entry_exit_point": {
+    "grid_cell": "A1",
+    "x_m": 0.5,
+    "y_m": 0.0,
+    "width_m": 1.0,
+    "edge": "south"
+  },
+  "openings": [
+    {
+      "id": "ENTRY_EXIT_MAIN",
+      "kind": "entry_exit",
+      "grid_cell": "A1",
+      "edge": "south",
+      "x1": 0.0,
+      "y1": 0.0,
+      "x2": 1.0,
+      "y2": 0.0,
+      "width_m": 1.0
+    }
+  ],
+  "rooms": [
+    {
+      "id": "ROOM_S1",
+      "survivor_id": "S01",
+      "label": "S1",
+      "cells": [
+        "C3",
+        "D3",
+        "C4",
+        "D4"
+      ],
+      "bounds_m": {
+        "min_x": 2.0,
+        "max_x": 4.0,
+        "min_y": 2.0,
+        "max_y": 4.0
+      },
+      "width_m": 2.0,
+      "height_m": 2.0
+    },
+    {
+      "id": "ROOM_S2",
+      "survivor_id": "S02",
+      "label": "S2",
+      "cells": [
+        "G2",
+        "H2",
+        "G3",
+        "H3"
+      ],
+      "bounds_m": {
+        "min_x": 6.0,
+        "max_x": 8.0,
+        "min_y": 1.0,
+        "max_y": 3.0
+      },
+      "width_m": 2.0,
+      "height_m": 2.0
+    },
+    {
+      "id": "ROOM_S3",
+      "survivor_id": "S03",
+      "label": "S3",
+      "cells": [
+        "L3",
+        "M3",
+        "L4",
+        "M4"
+      ],
+      "bounds_m": {
+        "min_x": 11.0,
+        "max_x": 13.0,
+        "min_y": 2.0,
+        "max_y": 4.0
+      },
+      "width_m": 2.0,
+      "height_m": 2.0
+    },
+    {
+      "id": "ROOM_S4",
+      "survivor_id": "S04",
+      "label": "S4",
+      "cells": [
+        "B9",
+        "C9",
+        "B10",
+        "C10"
+      ],
+      "bounds_m": {
+        "min_x": 1.0,
+        "max_x": 3.0,
+        "min_y": 8.0,
+        "max_y": 10.0
+      },
+      "width_m": 2.0,
+      "height_m": 2.0
+    },
+    {
+      "id": "ROOM_S5",
+      "survivor_id": "S05",
+      "label": "S5",
+      "cells": [
+        "H8",
+        "I8",
+        "H9",
+        "I9"
+      ],
+      "bounds_m": {
+        "min_x": 7.0,
+        "max_x": 9.0,
+        "min_y": 7.0,
+        "max_y": 9.0
+      },
+      "width_m": 2.0,
+      "height_m": 2.0
+    },
+    {
+      "id": "ROOM_S6",
+      "survivor_id": "S06",
+      "label": "S6",
+      "cells": [
+        "M10",
+        "N10",
+        "M11",
+        "N11"
+      ],
+      "bounds_m": {
+        "min_x": 12.0,
+        "max_x": 14.0,
+        "min_y": 9.0,
+        "max_y": 11.0
+      },
+      "width_m": 2.0,
+      "height_m": 2.0
+    }
+  ],
+  "survivors": [
+    {
+      "id": "S01",
+      "label": "S1",
+      "room_id": "ROOM_S1",
+      "x": 2.54,
+      "y": 3.21,
+      "grid_cell": "C4",
+      "source": "THERMAL",
+      "conf": 0.94
+    },
+    {
+      "id": "S02",
+      "label": "S2",
+      "room_id": "ROOM_S2",
+      "x": 7.54,
+      "y": 1.39,
+      "grid_cell": "H2",
+      "source": "RGB",
+      "conf": 0.93
+    },
+    {
+      "id": "S03",
+      "label": "S3",
+      "room_id": "ROOM_S3",
+      "x": 11.5,
+      "y": 2.49,
+      "grid_cell": "L3",
+      "source": "FUSED_AI",
+      "conf": 0.96
+    },
+    {
+      "id": "S04",
+      "label": "S4",
+      "room_id": "ROOM_S4",
+      "x": 2.54,
+      "y": 9.5,
+      "grid_cell": "C10",
+      "source": "THERMAL",
+      "conf": 0.91
+    },
+    {
+      "id": "S05",
+      "label": "S5",
+      "room_id": "ROOM_S5",
+      "x": 7.6,
+      "y": 8.3,
+      "grid_cell": "H9",
+      "source": "RGB",
+      "conf": 0.95
+    },
+    {
+      "id": "S06",
+      "label": "S6",
+      "room_id": "ROOM_S6",
+      "x": 13.43,
+      "y": 9.6,
+      "grid_cell": "N10",
+      "source": "FUSED_AI",
+      "conf": 0.97
+    }
+  ],
+  "wall_segments": [
+    {
+      "x1": 1.0,
+      "y1": 0.0,
+      "x2": 15.0,
+      "y2": 0.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 1.0,
+      "y1": 1.0,
+      "x2": 2.0,
+      "y2": 1.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 4.0,
+      "y1": 1.0,
+      "x2": 6.0,
+      "y2": 1.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 7.0,
+      "y1": 1.0,
+      "x2": 11.0,
+      "y2": 1.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 0.0,
+      "y1": 2.0,
+      "x2": 1.0,
+      "y2": 2.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 3.0,
+      "y1": 2.0,
+      "x2": 6.0,
+      "y2": 2.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 8.0,
+      "y1": 2.0,
+      "x2": 9.0,
+      "y2": 2.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 6.0,
+      "y1": 3.0,
+      "x2": 8.0,
+      "y2": 3.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 13.0,
+      "y1": 3.0,
+      "x2": 14.0,
+      "y2": 3.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 1.0,
+      "y1": 4.0,
+      "x2": 6.0,
+      "y2": 4.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 7.0,
+      "y1": 4.0,
+      "x2": 10.0,
+      "y2": 4.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 11.0,
+      "y1": 4.0,
+      "x2": 14.0,
+      "y2": 4.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 1.0,
+      "y1": 5.0,
+      "x2": 3.0,
+      "y2": 5.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 6.0,
+      "y1": 5.0,
+      "x2": 7.0,
+      "y2": 5.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 9.0,
+      "y1": 5.0,
+      "x2": 11.0,
+      "y2": 5.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 13.0,
+      "y1": 5.0,
+      "x2": 14.0,
+      "y2": 5.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 0.0,
+      "y1": 6.0,
+      "x2": 2.0,
+      "y2": 6.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 5.0,
+      "y1": 6.0,
+      "x2": 6.0,
+      "y2": 6.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 7.0,
+      "y1": 6.0,
+      "x2": 9.0,
+      "y2": 6.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 10.0,
+      "y1": 6.0,
+      "x2": 11.0,
+      "y2": 6.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 14.0,
+      "y1": 6.0,
+      "x2": 15.0,
+      "y2": 6.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 2.0,
+      "y1": 7.0,
+      "x2": 4.0,
+      "y2": 7.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 6.0,
+      "y1": 7.0,
+      "x2": 7.0,
+      "y2": 7.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 10.0,
+      "y1": 7.0,
+      "x2": 12.0,
+      "y2": 7.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 13.0,
+      "y1": 7.0,
+      "x2": 14.0,
+      "y2": 7.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 3.0,
+      "y1": 8.0,
+      "x2": 4.0,
+      "y2": 8.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 9.0,
+      "y1": 8.0,
+      "x2": 10.0,
+      "y2": 8.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 12.0,
+      "y1": 8.0,
+      "x2": 13.0,
+      "y2": 8.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 4.0,
+      "y1": 9.0,
+      "x2": 6.0,
+      "y2": 9.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 8.0,
+      "y1": 9.0,
+      "x2": 9.0,
+      "y2": 9.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 10.0,
+      "y1": 9.0,
+      "x2": 11.0,
+      "y2": 9.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 13.0,
+      "y1": 9.0,
+      "x2": 15.0,
+      "y2": 9.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 1.0,
+      "y1": 10.0,
+      "x2": 3.0,
+      "y2": 10.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 4.0,
+      "y1": 10.0,
+      "x2": 5.0,
+      "y2": 10.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 6.0,
+      "y1": 10.0,
+      "x2": 9.0,
+      "y2": 10.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 0.0,
+      "y1": 11.0,
+      "x2": 2.0,
+      "y2": 11.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 5.0,
+      "y1": 11.0,
+      "x2": 6.0,
+      "y2": 11.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 7.0,
+      "y1": 11.0,
+      "x2": 12.0,
+      "y2": 11.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 1.0,
+      "y1": 12.0,
+      "x2": 4.0,
+      "y2": 12.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 6.0,
+      "y1": 12.0,
+      "x2": 7.0,
+      "y2": 12.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 8.0,
+      "y1": 12.0,
+      "x2": 14.0,
+      "y2": 12.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 3.0,
+      "y1": 13.0,
+      "x2": 7.0,
+      "y2": 13.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 9.0,
+      "y1": 13.0,
+      "x2": 10.0,
+      "y2": 13.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 12.0,
+      "y1": 13.0,
+      "x2": 13.0,
+      "y2": 13.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 1.0,
+      "y1": 14.0,
+      "x2": 2.0,
+      "y2": 14.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 3.0,
+      "y1": 14.0,
+      "x2": 9.0,
+      "y2": 14.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 0.0,
+      "y1": 15.0,
+      "x2": 15.0,
+      "y2": 15.0,
+      "orientation": "horizontal"
+    },
+    {
+      "x1": 0.0,
+      "y1": 0.0,
+      "x2": 0.0,
+      "y2": 15.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 1.0,
+      "y1": 0.0,
+      "x2": 1.0,
+      "y2": 1.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 1.0,
+      "y1": 2.0,
+      "x2": 1.0,
+      "y2": 4.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 1.0,
+      "y1": 7.0,
+      "x2": 1.0,
+      "y2": 8.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 1.0,
+      "y1": 9.0,
+      "x2": 1.0,
+      "y2": 10.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 1.0,
+      "y1": 12.0,
+      "x2": 1.0,
+      "y2": 13.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 2.0,
+      "y1": 1.0,
+      "x2": 2.0,
+      "y2": 3.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 2.0,
+      "y1": 7.0,
+      "x2": 2.0,
+      "y2": 8.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 2.0,
+      "y1": 13.0,
+      "x2": 2.0,
+      "y2": 14.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 3.0,
+      "y1": 1.0,
+      "x2": 3.0,
+      "y2": 2.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 3.0,
+      "y1": 5.0,
+      "x2": 3.0,
+      "y2": 7.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 3.0,
+      "y1": 8.0,
+      "x2": 3.0,
+      "y2": 9.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 3.0,
+      "y1": 10.0,
+      "x2": 3.0,
+      "y2": 11.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 3.0,
+      "y1": 14.0,
+      "x2": 3.0,
+      "y2": 15.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 4.0,
+      "y1": 3.0,
+      "x2": 4.0,
+      "y2": 7.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 4.0,
+      "y1": 11.0,
+      "x2": 4.0,
+      "y2": 12.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 5.0,
+      "y1": 2.0,
+      "x2": 5.0,
+      "y2": 3.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 5.0,
+      "y1": 5.0,
+      "x2": 5.0,
+      "y2": 8.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 5.0,
+      "y1": 10.0,
+      "x2": 5.0,
+      "y2": 13.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 6.0,
+      "y1": 0.0,
+      "x2": 6.0,
+      "y2": 1.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 6.0,
+      "y1": 3.0,
+      "x2": 6.0,
+      "y2": 5.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 6.0,
+      "y1": 6.0,
+      "x2": 6.0,
+      "y2": 7.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 6.0,
+      "y1": 8.0,
+      "x2": 6.0,
+      "y2": 11.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 7.0,
+      "y1": 5.0,
+      "x2": 7.0,
+      "y2": 6.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 7.0,
+      "y1": 8.0,
+      "x2": 7.0,
+      "y2": 9.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 7.0,
+      "y1": 11.0,
+      "x2": 7.0,
+      "y2": 12.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 8.0,
+      "y1": 4.0,
+      "x2": 8.0,
+      "y2": 5.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 8.0,
+      "y1": 12.0,
+      "x2": 8.0,
+      "y2": 13.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 9.0,
+      "y1": 2.0,
+      "x2": 9.0,
+      "y2": 4.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 9.0,
+      "y1": 5.0,
+      "x2": 9.0,
+      "y2": 7.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 9.0,
+      "y1": 9.0,
+      "x2": 9.0,
+      "y2": 10.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 9.0,
+      "y1": 13.0,
+      "x2": 9.0,
+      "y2": 14.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 10.0,
+      "y1": 2.0,
+      "x2": 10.0,
+      "y2": 4.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 10.0,
+      "y1": 7.0,
+      "x2": 10.0,
+      "y2": 8.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 10.0,
+      "y1": 9.0,
+      "x2": 10.0,
+      "y2": 11.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 10.0,
+      "y1": 13.0,
+      "x2": 10.0,
+      "y2": 14.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 11.0,
+      "y1": 2.0,
+      "x2": 11.0,
+      "y2": 6.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 11.0,
+      "y1": 9.0,
+      "x2": 11.0,
+      "y2": 10.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 11.0,
+      "y1": 12.0,
+      "x2": 11.0,
+      "y2": 14.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 12.0,
+      "y1": 1.0,
+      "x2": 12.0,
+      "y2": 2.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 12.0,
+      "y1": 5.0,
+      "x2": 12.0,
+      "y2": 7.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 12.0,
+      "y1": 9.0,
+      "x2": 12.0,
+      "y2": 11.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 12.0,
+      "y1": 13.0,
+      "x2": 12.0,
+      "y2": 15.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 13.0,
+      "y1": 0.0,
+      "x2": 13.0,
+      "y2": 3.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 13.0,
+      "y1": 5.0,
+      "x2": 13.0,
+      "y2": 7.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 13.0,
+      "y1": 8.0,
+      "x2": 13.0,
+      "y2": 9.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 13.0,
+      "y1": 13.0,
+      "x2": 13.0,
+      "y2": 14.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 14.0,
+      "y1": 1.0,
+      "x2": 14.0,
+      "y2": 3.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 14.0,
+      "y1": 4.0,
+      "x2": 14.0,
+      "y2": 5.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 14.0,
+      "y1": 7.0,
+      "x2": 14.0,
+      "y2": 8.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 14.0,
+      "y1": 10.0,
+      "x2": 14.0,
+      "y2": 14.0,
+      "orientation": "vertical"
+    },
+    {
+      "x1": 15.0,
+      "y1": 0.0,
+      "x2": 15.0,
+      "y2": 15.0,
+      "orientation": "vertical"
+    }
+  ],
+  "grid_edges": {
+    "horizontal_cartesian_y0_to_y15": [
+      [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      [
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1
+      ],
+      [
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    ],
+    "vertical_cartesian_x0_to_x15": [
+      [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1
+      ],
+      [
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    ]
+  },
+  "geometry_verification_notes": [
+    "Traced directly from Annexure 5 Figure 2 (PDF p. 48) on the 15x15 1m modular grid.",
+    "Coordinate origin (0,0) placed at bottom-left corner of cell A1; +X right (A..O), +Y up (1..15).",
+    "All perimeter walls are closed except the single 1m opening along the south wall of A1 (x=0..1, y=0).",
+    "Six 2m x 2m rooms highlighted in green match Figure 1 (p. 47) and Figure 2 (p. 48): S1..S6.",
+    "Published Figure 2 is schematic; exact sub-meter wall thickness (~0.08m visual) and external GCS/launch offsets are inferred."
+  ]
+}

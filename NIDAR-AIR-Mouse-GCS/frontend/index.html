@@ -115,7 +115,7 @@
         <!-- Port Selector Dropdown -->
         <div class="mp-select-wrapper">
           <select id="mp-port-select" class="mp-dropdown">
-            <option value="ws://127.0.0.1:8081/ws" selected>TCP:127.0.0.1 (WS)</option>
+            <option value="ws://127.0.0.1:8080/ws" selected>127.0.0.1:8080 (WS)</option>
             <option value="COM3">COM3 (SiK 433MHz)</option>
             <option value="/dev/ttyUSB0">/dev/ttyUSB0 (SiK 433MHz)</option>
             <option value="/dev/ttyACM0">/dev/ttyACM0 (Pixhawk 6C)</option>
@@ -173,6 +173,7 @@
               <button class="mp-tab-btn" data-tab="tab-gauges">Gauges</button>
               <button class="mp-tab-btn" data-tab="tab-preflight">PreFlight</button>
               <button class="mp-tab-btn" data-tab="tab-payload">Payload</button>
+              <button class="mp-tab-btn" data-tab="tab-history">History</button>
             </div>
 
             <!-- TAB CONTENT PANES -->
@@ -213,6 +214,33 @@
                   <span>GRID: <b id="val-grid" style="color:#3498db;">A1</b></span>
                   <span>POSE: <b id="val-pose" style="color:#9b59b6;">(0.00, 0.00)</b></span>
                 </div>
+                <div class="mp-quick-footer-bar" style="margin-top:4px; font-size:10.5px; justify-content:space-between;">
+                  <span>SRC: <b id="telemetry-source-badge" class="tag-sim">INTERNAL SIMULATION</b></span>
+                  <span id="telemetry-mavlink-meta" style="color:#94a3b8;">Sys/Comp: -- | EKF: HEALTHY | HB: SIM</span>
+                </div>
+
+                <!-- AirMouse Rulebook v2.2 Competition Status, Timers & Score Strip -->
+                <div id="competition-status-card" class="mp-comp-card" style="margin-top:6px; padding:6px 8px; background:#0f172a; border:1px solid #334155; border-radius:4px; font-size:10.5px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+                    <span>RULEBOOK <b>v2.2</b> (15×15m @ 1m)</span>
+                    <select id="select-competition-mode" class="history-filter-select" style="font-size:10px; padding:1px 4px;" title="Switch Training/Evaluation vs strict Competition Operator Lock">
+                      <option value="TRAINING_EVAL" selected>TRAINING / EVAL</option>
+                      <option value="COMPETITION">COMPETITION (LOCKED)</option>
+                    </select>
+                    <span id="comp-lock-badge" class="tag-unverified">TRAINING</span>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; gap:6px; font-family:Consolas,monospace; margin-bottom:4px;">
+                    <span>SETUP: <b id="timer-setup-clock">00:00</b>/05:00</span>
+                    <span>FLIGHT: <b id="timer-flight-clock">00:00</b>/30:00</span>
+                    <span>BONUS: <b id="timer-fast-clock">15:00</b></span>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; gap:6px; font-family:Consolas,monospace; flex-wrap:wrap;">
+                    <span id="comp-score-badge">SCORE: 0 / 600 (PEN: 0)</span>
+                    <span id="comp-grid-badge">1m CELLS: 0/225</span>
+                    <span id="comp-camera-badge" class="tag-pending">CAM: UNCONFIRMED</span>
+                    <span id="comp-evidence-badge" class="tag-pending">EVIDENCE: LIVE</span>
+                  </div>
+                </div>
               </div>
 
               <!-- 2. ACTIONS TAB -->
@@ -220,7 +248,7 @@
                 <div class="mp-actions-grid">
                   <button id="btn-arm" class="mp-btn mp-btn-green">ARM</button>
                   <button id="btn-disarm" class="mp-btn mp-btn-red">DISARM</button>
-                  <button id="btn-takeoff" class="mp-btn mp-btn-blue">TAKEOFF (2.5m)</button>
+                  <button id="btn-takeoff" class="mp-btn mp-btn-blue">TAKEOFF (1.25m)</button>
                   <button id="btn-land" class="mp-btn mp-btn-orange">LAND</button>
                   <button id="btn-auto" class="mp-btn mp-btn-cyan">AUTO MODE</button>
                   <button id="btn-guided" class="mp-btn mp-btn-cyan">GUIDED MODE</button>
@@ -272,6 +300,21 @@
               <!-- 5. PREFLIGHT & HARDWARE HEALTH TAB -->
               <div id="tab-preflight" class="mp-tab-pane">
                 <div id="preflight-overall-status" class="preflight-banner">⚠️ AWAITING TELEMETRY / HARDWARE VERIFICATION</div>
+                <div id="preflight-readiness-summary" class="preflight-summary-strip">
+                  <span id="preflight-physical-badge" class="tag-disconnected">PHYSICAL: NOT READY</span>
+                  <span id="preflight-sim-badge" class="tag-sim">SIM: CHECKING</span>
+                  <span id="preflight-calib-badge" class="tag-unverified">CALIB: UNVERIFIED</span>
+                  <span id="preflight-plan-badge" class="tag-unverified">PLAN: UNVERIFIED</span>
+                  <span id="preflight-interlock-badge" class="tag-ok">CMDS: PHYSICAL LOCKED</span>
+                </div>
+                <div id="preflight-checks-box" class="preflight-checks-box">
+                  <div class="preflight-subhead">Mandatory &amp; Optional Readiness Checks (Evidence-Backed)</div>
+                  <div id="preflight-checks-list" class="preflight-checks-list"></div>
+                </div>
+                <div id="failsafe-status-panel" class="failsafe-status-panel">
+                  <div class="preflight-subhead">Failsafe Monitor: <span id="failsafe-overall-badge" class="tag-ok">NOMINAL</span></div>
+                  <div id="failsafe-alerts-list" class="failsafe-alerts-list">No active failsafes.</div>
+                </div>
                 <div class="mp-preflight-list">
                   <label class="preflight-item"><input type="checkbox" class="preflight-checkbox" id="chk-hw-rpi5"> <span>Raspberry Pi 5 (8GB) Health</span><span id="health-rpi5" class="tag-pending">CHECKING...</span></label>
                   <div class="preflight-item hw-resource-strip">
@@ -279,18 +322,32 @@
                     <span>RAM: <b id="hw-ram-pct">--% (-- MB)</b></span>
                     <span>Temp: <b id="hw-cpu-temp">--°C</b></span>
                   </div>
+                  <div id="hw-host-meta" class="preflight-item hw-detail-strip">Source: CHECKING | Uptime: --</div>
                   <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>AI HAT+ (Hailo-8L 13 TOPS)</span><span id="health-hailo" class="tag-unverified">UNVERIFIED</span></label>
+                  <div id="hw-hailo-detail" class="preflight-item hw-detail-strip">HailoRT: checking | Model: UNAVAILABLE</div>
                   <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>MLX90640 Thermal (32×24 I2C)</span><span id="health-mlx90640" class="tag-pending">CHECKING...</span></label>
+                  <div id="hw-mlx-detail" class="preflight-item hw-detail-strip">Thermal 32×24: UNAVAILABLE (Heat candidates require RGB fusion)</div>
                   <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>Pixhawk 6C FCU Link</span><span id="health-pixhawk" class="tag-pending">DISCONNECTED</span></label>
                   <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>PM02 Power (6S 10000mAh LiPo)</span><span id="health-battery" class="tag-pending">--.-V</span></label>
                   <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>433 MHz SiK RF (100mW)</span><span id="health-sik-rf" class="tag-pending">DISCONNECTED</span></label>
+                  <div class="preflight-item hw-resource-strip">
+                    <span>Status: <b id="rf-status-text">DISCONNECTED</b></span>
+                    <span>RSSI: <b id="rf-rssi-text">UNAVAILABLE</b></span>
+                    <span>Loss: <b id="rf-loss-text">--%</b></span>
+                    <span>RTT: <b id="rf-latency-text">--ms</b></span>
+                  </div>
+                  <div id="hw-rf-detail" class="preflight-item hw-detail-strip">Transport: DISCONNECTED | Port: N/A | Last Pkt: NEVER</div>
+                  <div id="hw-rf-stats" class="preflight-item hw-detail-strip">RX: 0 | Corrupt: 0 | Drop: 0 | Reconn: 0 | Q: 0 | ACKs: 0</div>
                   <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>IMU &amp; Gyro (Pixhawk 6C)</span><span id="health-imu" class="tag-pending">DISCONNECTED</span></label>
                   <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>Optical Flow (Optional)</span><span id="health-flow" class="tag-unverified">UNVERIFIED</span></label>
                   <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>Downward Rangefinder (Optional)</span><span id="health-range" class="tag-unverified">UNVERIFIED</span></label>
                   <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>2D LiDAR (Optional)</span><span id="health-lidar" class="tag-unverified">UNVERIFIED</span></label>
                   <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>RGB Camera (Optional)</span><span id="health-rgb" class="tag-unverified">UNVERIFIED</span></label>
                   <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>Stereo Camera (Optional)</span><span id="health-stereo" class="tag-unverified">UNVERIFIED</span></label>
+                  <label class="preflight-item"><input type="checkbox" class="preflight-checkbox" id="chk-pf-prop-guards"> <span>Propeller Guards &amp; AUW (&le;10 kg, Rulebook v2.2)</span><span id="health-rulebook-comp" class="tag-unverified">UNVERIFIED</span></label>
+                  <div id="hw-rulebook-detail" class="preflight-item hw-detail-strip">AUW: UNVERIFIED (&le;10 kg) | Guards: UNVERIFIED | GNSS: OFF</div>
                   <label class="preflight-item"><input type="checkbox" class="preflight-checkbox"> <span>Arena Corridor Cleared</span><span class="tag-pending">PENDING</span></label>
+                  <div id="hw-freshness-detail" class="preflight-item hw-detail-strip">Last Update: -- | Freshness: NO_DATA</div>
                 </div>
               </div>
 
@@ -313,12 +370,131 @@
                   <div class="mp-survivor-section">
                     <div class="mp-survivor-header">
                       <span>SURVIVOR TARGETS</span>
-                      <span id="survivor-summary-count" class="mp-pill">0 DETECTED</span>
+                      <span id="survivor-summary-count" class="mp-pill">SURVIVORS: 0 / 6</span>
                     </div>
                     <div id="survivor-cards-container" class="mp-survivor-list">
                       <div class="survivor-empty-placeholder">No survivors logged yet. Corridors clear.</div>
                     </div>
                   </div>
+                </div>
+              </div>
+
+              <!-- 7. MISSION HISTORY & EXPORT TAB -->
+              <div id="tab-history" class="mp-tab-pane">
+                <div class="history-toolbar">
+                  <input type="text" id="history-search" class="history-filter-input" placeholder="Search ID / Name / Status...">
+                  <select id="history-profile-filter" class="history-filter-select" title="Filter by operating profile">
+                    <option value="ALL">All Profiles</option>
+                    <option value="SIMULATION">SIMULATION</option>
+                    <option value="HARDWARE">HARDWARE</option>
+                  </select>
+                  <select id="history-status-filter" class="history-filter-select" title="Filter by mission status">
+                    <option value="ALL">All Status</option>
+                    <option value="MISSION_COMPLETE">MISSION_COMPLETE</option>
+                    <option value="ABORTED">ABORTED</option>
+                    <option value="INCOMPLETE_INTERRUPTED">INCOMPLETE</option>
+                    <option value="ACTIVE">ACTIVE</option>
+                  </select>
+                  <button id="btn-history-refresh" class="mp-mini-btn">Refresh</button>
+                </div>
+
+                <div id="history-state-banner" class="history-state-banner history-state-hidden"></div>
+
+                <div class="history-table-wrap">
+                  <table class="history-table">
+                    <thead>
+                      <tr>
+                        <th>Mission ID</th>
+                        <th>Started</th>
+                        <th>Duration</th>
+                        <th>Profile</th>
+                        <th>Status</th>
+                        <th>Surv</th>
+                        <th>Export</th>
+                      </tr>
+                    </thead>
+                    <tbody id="history-missions-tbody"></tbody>
+                  </table>
+                </div>
+
+                <div class="history-pagination">
+                  <button id="history-prev-page" class="mp-mini-btn" disabled>&lt; Prev</button>
+                  <span id="history-page-info" class="history-page-info">0 of 0</span>
+                  <button id="history-next-page" class="mp-mini-btn" disabled>Next &gt;</button>
+                </div>
+
+                <div id="history-detail-panel" class="history-detail-panel hidden">
+                  <div class="history-detail-header">
+                    <span id="history-detail-title">Mission Details</span>
+                    <div class="history-detail-exports">
+                      <button id="btn-history-replay" class="mp-mini-btn" style="background:#0284c7; color:#fff;">▶ Replay</button>
+                      <button id="btn-history-view-report" class="mp-mini-btn">Saved Report</button>
+                      <button id="btn-history-export-json" class="mp-mini-btn">JSON</button>
+                      <button id="btn-history-export-csv" class="mp-mini-btn">CSV</button>
+                      <button id="btn-history-export-map" class="mp-mini-btn">Map JSON</button>
+                    </div>
+                  </div>
+                  <div id="history-detail-summary" class="history-summary-grid"></div>
+                  <div class="history-subhead">Saved Survivors</div>
+                  <div id="history-detail-survivors" class="history-subbox"></div>
+                  <div class="history-subhead">Saved Events</div>
+                  <div id="history-detail-events" class="history-subbox"></div>
+                </div>
+
+                <!-- Historical Mission Replay Panel (Strictly Isolated Read-Only Playback) -->
+                <div id="history-replay-panel" class="replay-panel hidden">
+                  <div class="replay-header">
+                    <div>
+                      <span class="tag-sim">HISTORICAL REPLAY</span>
+                      <span id="replay-origin-profile-badge" class="history-badge-sim">SIMULATION</span>
+                      <span id="replay-mission-title" class="replay-title-id">--</span>
+                    </div>
+                    <button id="btn-replay-exit" class="mp-mini-btn" style="background:#7f1d1d; color:#fecaca;">↩ Return to Live GCS</button>
+                  </div>
+
+                  <div id="replay-limitations-banner" class="replay-note-banner">Read-only playback from SQLite history. Live GCS telemetry remains isolated.</div>
+
+                  <div class="replay-timeline-box">
+                    <div class="replay-time-row">
+                      <span id="replay-time-readout">00:00.0 / 00:00.0</span>
+                      <span id="replay-state-badge" class="tag-pending">PAUSED</span>
+                      <span id="replay-pose-kind" class="tag-unverified">RECORDED</span>
+                    </div>
+                    <input type="range" id="replay-scrubber" min="0" max="1" step="0.1" value="0" class="replay-scrubber">
+                    <div id="replay-event-markers" class="replay-event-markers"></div>
+                    <div class="replay-controls-row">
+                      <button id="btn-replay-play" class="mp-mini-btn" style="background:#15803d; color:#fff;">▶ Play</button>
+                      <button id="btn-replay-pause" class="mp-mini-btn">⏸ Pause</button>
+                      <button id="btn-replay-stop" class="mp-mini-btn">⏹ Stop</button>
+                      <button id="btn-replay-restart" class="mp-mini-btn">⏮ Restart</button>
+                      <button id="btn-replay-back" class="mp-mini-btn">⏪ -5s</button>
+                      <button id="btn-replay-fwd" class="mp-mini-btn">⏩ +5s</button>
+                      <button id="btn-replay-prev-evt" class="mp-mini-btn">⏮ Prev Evt</button>
+                      <button id="btn-replay-next-evt" class="mp-mini-btn">⏭ Next Evt</button>
+                      <select id="replay-speed-select" class="history-filter-select" title="Playback speed">
+                        <option value="0.5">0.5x</option>
+                        <option value="1" selected>1x</option>
+                        <option value="2">2x</option>
+                        <option value="4">4x</option>
+                        <option value="8">8x</option>
+                      </select>
+                      <label class="plan-check" style="font-size:10px;" title="Linear display interpolation between recorded points">
+                        <input type="checkbox" id="chk-replay-interpolate"> Smooth Pose
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="history-subhead">Historical Telemetry (<span id="replay-mission-state-lbl">UNAVAILABLE</span>)</div>
+                  <div id="replay-telemetry-grid" class="history-summary-grid replay-grid"></div>
+
+                  <div class="history-subhead">Mission Performance Analysis (Evidence-Based)</div>
+                  <div id="replay-metrics-grid" class="history-summary-grid replay-grid"></div>
+
+                  <div class="history-subhead">Historical Survivors (<span id="replay-map-label-lbl">UNAVAILABLE</span>)</div>
+                  <div id="replay-survivors-list" class="history-subbox"></div>
+
+                  <div class="history-subhead">Historical Comm, Health &amp; Failsafes</div>
+                  <div id="replay-comm-failsafe-box" class="history-subbox"></div>
                 </div>
               </div>
 
@@ -331,6 +507,7 @@
         <main id="mp-map-col">
           <div id="map-canvas-wrapper" class="mp-map-wrapper">
             <canvas id="map-canvas"></canvas>
+            <div id="replay-map-banner" class="replay-map-banner hidden">HISTORICAL REPLAY</div>
 
             <!-- TOP RIGHT ZOOM SLIDER -->
             <div class="mp-zoom-slider-box">
@@ -393,8 +570,11 @@
                 <label class="mp-checkbox-label">
                   <input type="checkbox" id="chk-tuning"> Tuning
                 </label>
+                <label id="lbl-ref-maze-toggle" class="mp-checkbox-label" title="Training/Simulation only — disabled automatically in COMPETITION mode">
+                  <input type="checkbox" id="chk-ref-maze-overlay" checked> Ref Maze (Train)
+                </label>
                 <label class="mp-checkbox-label">
-                  <input type="checkbox" id="chk-follow-drone" checked> Auto Pan
+                  <input type="checkbox" id="chk-follow-drone"> Auto Pan
                 </label>
                 <span class="mp-footer-sep">|</span>
                 <span class="mp-footer-tag">RPi5: <b id="footer-resource-badge" style="color:#38bdf8;">--% / --%</b></span>
@@ -429,13 +609,38 @@
 
           <!-- Top-Left Distance & Tools -->
           <div class="plan-top-left-tools">
-            <div class="plan-dist-readout">Distance: <span id="plan-total-dist">0.0000 km</span></div>
+            <div class="plan-dist-readout">
+              Distance: <span id="plan-total-dist">0.0 m (0.0000 km)</span>
+              <span id="plan-unsaved-badge" class="plan-badge-clean">SAVED DRAFT</span>
+            </div>
             <div class="plan-quick-btns">
               <button id="btn-plan-home" class="plan-tool-btn">Home</button>
-              <button id="btn-plan-survey-modal" class="plan-tool-btn" style="background:#65a30d; color:#fff;" title="Auto Survey / Search Grid Generator">⚡ Auto Grid</button>
-              <button id="btn-plan-polygon" class="plan-tool-btn" title="Draw Geofence Polygon">⬡</button>
-              <button id="btn-plan-search" class="plan-tool-btn" title="Search Location">🔍</button>
+              <button id="btn-plan-reset-view" class="plan-tool-btn" title="Reset indoor map pan and zoom">Reset View</button>
+              <button id="btn-plan-survey-modal" class="plan-tool-btn" style="background:#65a30d; color:#fff;" title="Auto Survey / Search Grid Generator (Metric)">⚡ Auto Grid</button>
+              <button id="btn-plan-polygon" class="plan-tool-btn" title="Toggle Draft Search Region Polygon Tool">⬡ Polygon</button>
+              <button id="btn-plan-search" class="plan-tool-btn" title="Jump to Grid Cell (e.g. B3) or Arena Coordinates (x,y)">🔍 Jump</button>
+              <button id="btn-plan-validate" class="plan-tool-btn" style="background:#0284c7; color:#fff;" title="Validate Draft Mission Plan">✓ Validate</button>
+              <button id="btn-plan-clear" class="plan-tool-btn" style="background:#450a0a; color:#fca5a5;" title="Clear Draft Waypoints">🗑 Clear</button>
             </div>
+          </div>
+
+          <!-- Top-Right Validation & Map Source Overlay -->
+          <div class="plan-top-right-status">
+            <div class="plan-status-badges">
+              <span id="plan-profile-badge" class="tag-sim">SIMULATION</span>
+              <span id="plan-frame-badge" class="plan-frame-chip">FRAME: map (m)</span>
+              <span id="plan-validation-badge" class="tag-unverified">UNVERIFIED</span>
+            </div>
+            <div id="plan-validation-summary" class="plan-validation-summary">Draft plan has not been validated against live occupancy grid.</div>
+          </div>
+
+          <!-- Bottom-Left Indoor Map Legend -->
+          <div id="plan-map-legend" class="plan-map-legend">
+            <span class="legend-item"><span class="legend-swatch swatch-free"></span>Free</span>
+            <span class="legend-item"><span class="legend-swatch swatch-occupied"></span>Occupied</span>
+            <span class="legend-item"><span class="legend-swatch swatch-unknown"></span>Unknown</span>
+            <span class="legend-item"><span class="legend-swatch swatch-path"></span>Draft Path</span>
+            <span class="legend-item"><span class="legend-swatch swatch-invalid"></span>Invalid WP</span>
           </div>
 
           <!-- Bottom Waypoint Table Bar -->
@@ -443,7 +648,7 @@
             <div class="plan-param-bar">
               <label>WP Radius: <input type="number" id="plan-wp-radius" value="30" class="plan-input-mini"></label>
               <label>Loiter Radius: <input type="number" id="plan-loiter-radius" value="45" class="plan-input-mini"></label>
-              <label>Default Alt: <input type="number" id="plan-default-alt" value="2.5" class="plan-input-mini"></label>
+              <label>Default Alt: <input type="number" id="plan-default-alt" value="1.25" max="2.4" step="0.1" class="plan-input-mini"></label>
               <select id="plan-alt-mode" class="plan-select-mini">
                 <option value="Relative" selected>Relative</option>
                 <option value="Absolute">Absolute</option>
@@ -483,11 +688,14 @@
                     <option value="SPLINE_WAYPOINT">SPLINE_WAYPOINT</option>
                   </select>
                 </label>
-                <label>Lat: <input type="number" step="0.0000001" id="edit-wp-lat" class="plan-input-mini" style="width:95px;"></label>
-                <label>Lon: <input type="number" step="0.0000001" id="edit-wp-lon" class="plan-input-mini" style="width:95px;"></label>
+                <label>X (m): <input type="number" step="0.1" id="edit-wp-x" class="plan-input-mini" style="width:62px;"></label>
+                <label>Y (m): <input type="number" step="0.1" id="edit-wp-y" class="plan-input-mini" style="width:62px;"></label>
+                <label title="Optional legacy ref Lat">Lat: <input type="number" step="0.0000001" id="edit-wp-lat" class="plan-input-mini" style="width:82px;"></label>
+                <label title="Optional legacy ref Lon">Lon: <input type="number" step="0.0000001" id="edit-wp-lon" class="plan-input-mini" style="width:82px;"></label>
                 <label>Alt (m): <input type="number" step="0.1" id="edit-wp-alt" class="plan-input-mini" style="width:55px;"></label>
                 <label>Frame:
                   <select id="edit-wp-frame" class="plan-select-mini">
+                    <option value="map" selected>map (Indoor m)</option>
                     <option value="Relative">Relative</option>
                     <option value="Absolute">Absolute</option>
                     <option value="Terrain">Terrain</option>
@@ -509,17 +717,13 @@
                     <th>#</th>
                     <th>Name</th>
                     <th>Command</th>
-                    <th>P1 (Delay)</th>
-                    <th>P2 (Accept)</th>
-                    <th>P3 (Pass)</th>
-                    <th>P4 (Yaw)</th>
-                    <th>Lat</th>
-                    <th>Lon</th>
+                    <th>X (m)</th>
+                    <th>Y (m)</th>
                     <th>Alt (m)</th>
                     <th>Frame</th>
+                    <th>Grid</th>
                     <th>Actions</th>
                     <th>Grad %</th>
-                    <th>Angle</th>
                     <th>Dist (m)</th>
                     <th>AZ</th>
                   </tr>
@@ -545,32 +749,33 @@
           <div class="plan-side-group">
             <div class="plan-side-metric">
               <span class="ps-label">Zoom</span>
-              <span id="plan-zoom-val" class="ps-val">3.0</span>
+              <span id="plan-zoom-val" class="ps-val">1.0x</span>
             </div>
-            <div class="plan-side-metric">
-              <span class="ps-label">GEO</span>
-              <span class="ps-val" style="font-size:10px;">-0.1757810<br>-47.8125000<br>0.00m</span>
+            <div class="plan-side-metric" style="flex-direction:column; gap:2px;">
+              <span class="ps-label">CURSOR / ARENA</span>
+              <span id="plan-coord-readout" class="ps-val" style="font-size:10px; line-height:1.35;">X: 0.00 m | Y: 0.00 m<br>Grid: A1 | Frame: map</span>
             </div>
           </div>
 
           <div class="plan-side-group">
-            <label class="plan-check"><input type="checkbox" checked> Grid</label>
-            <a href="#" class="plan-kml-link">View KML</a>
+            <label class="plan-check"><input type="checkbox" id="plan-show-grid" checked> Arena Grid (1m / A1-O15)</label>
+            <a href="#" id="btn-plan-view-kml" class="plan-kml-link">Export Draft JSON/SVG</a>
           </div>
 
           <div class="plan-side-group">
             <select id="plan-map-source" class="plan-side-dropdown">
-              <option value="GoogleSatelliteMap" selected>GoogleSatelliteMap</option>
-              <option value="BingSatelliteMap">BingSatelliteMap</option>
-              <option value="OpenStreetMap">OpenStreetMap</option>
-              <option value="IndoorSLAMGrid">Indoor SLAM Arena Grid</option>
+              <option value="IndoorSLAMGrid" selected>Indoor SLAM Arena Grid</option>
+              <option value="HistoricalMap">Latest Saved Mission Map</option>
+              <option value="GoogleSatelliteMap">GoogleSatelliteMap [OFFLINE DISABLED]</option>
+              <option value="BingSatelliteMap">BingSatelliteMap [OFFLINE DISABLED]</option>
+              <option value="OpenStreetMap">OpenStreetMap [OFFLINE DISABLED]</option>
             </select>
-            <div class="plan-tile-status">Status: loaded tiles</div>
+            <div id="plan-tile-status" class="plan-tile-status">Source: Simulation Occupancy Grid</div>
           </div>
 
-          <!-- Action Buttons (Exact Match to Screenshot 2) -->
+          <!-- Action Buttons -->
           <div class="plan-side-actions">
-            <button id="btn-plan-inject" class="plan-action-btn">Inject Custom Map</button>
+            <button id="btn-plan-inject" class="plan-action-btn">Load Arena Snapshot</button>
             <button id="btn-plan-load" class="plan-action-btn">Load File</button>
             <button id="btn-plan-save" class="plan-action-btn">Save File</button>
             <div class="plan-btn-sep">...</div>
@@ -581,10 +786,12 @@
 
           <!-- Home Location Group -->
           <div class="plan-home-group">
-            <div class="plan-home-title">Home Location</div>
-            <div class="plan-home-row"><label>Lat</label><input type="text" id="home-lat" value="4.2501500" class="plan-home-input"></div>
-            <div class="plan-home-row"><label>Long</label><input type="text" id="home-lon" value="5.8998500" class="plan-home-input"></div>
-            <div class="plan-home-row"><label>ASL</label><input type="text" id="home-asl" value="0.00" class="plan-home-input"></div>
+            <div class="plan-home-title">Home Origin (map)</div>
+            <div class="plan-home-row"><label>X (m)</label><input type="number" step="0.1" id="home-x-m" value="0.00" class="plan-home-input"></div>
+            <div class="plan-home-row"><label>Y (m)</label><input type="number" step="0.1" id="home-y-m" value="0.00" class="plan-home-input"></div>
+            <div class="plan-home-row"><label>Ref Lat</label><input type="text" id="home-lat" value="0.0000000" class="plan-home-input" placeholder="GPS-Denied"></div>
+            <div class="plan-home-row"><label>Ref Lon</label><input type="text" id="home-lon" value="0.0000000" class="plan-home-input" placeholder="GPS-Denied"></div>
+            <div class="plan-home-row"><label>ASL (m)</label><input type="text" id="home-asl" value="0.00" class="plan-home-input"></div>
           </div>
         </aside>
       </div>
@@ -610,6 +817,11 @@
 
         <!-- Setup Main Content -->
         <main id="setup-main-content">
+          <div id="calib-status-header" class="calib-status-header">
+            <span id="calib-profile-badge" class="tag-sim">SIMULATION</span>
+            <span id="calib-active-state" class="calib-chip">Session: IDLE</span>
+            <span id="calib-last-result" class="calib-last-result">Physical Hardware Calibration: UNVERIFIED</span>
+          </div>
 
           <!-- 1. Install Firmware Subpanel -->
           <div id="panel-install-firmware" class="setup-subpanel">
@@ -747,9 +959,12 @@
             <div class="calib-card">
               <div class="calib-header">
                 <h3>🧭 Accelerometer 6-Point Calibration Wizard</h3>
-                <span class="calib-chip">IMU: ICM-42688 (200 Hz)</span>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <span id="accel-calib-state-badge" class="tag-pending">NOT_STARTED</span>
+                  <span class="calib-chip">IMU: Pixhawk 6C ICM-42688</span>
+                </div>
               </div>
-              <p class="calib-desc">Calibrates the 3-axis accelerometer by sampling 6 distinct vehicle orientations. Keep the vehicle completely stationary during each measurement.</p>
+              <p class="calib-desc">Simulated 6-orientation walkthrough when offline. Physical Pixhawk 6C IMU calibration commands remain disabled while disconnected.</p>
               
               <div class="calib-box-display">
                 <div class="calib-orientation-diagram">
@@ -762,15 +977,18 @@
                   <div class="calib-progress-track">
                     <div id="accel-calib-progress" class="calib-progress-fill" style="width: 16%;"></div>
                   </div>
-                  <button id="btn-accel-next-step" class="mp-btn mp-btn-green" style="padding: 10px 24px; font-size:13px; font-weight:bold;">Click When Done</button>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button id="btn-accel-next-step" class="mp-btn mp-btn-green" style="padding: 10px 24px; font-size:13px; font-weight:bold;">Click When Done</button>
+                    <button id="btn-accel-cancel" class="mp-btn btn-danger" style="padding: 10px 16px; font-size:12px;">Cancel Accel</button>
+                  </div>
                 </div>
               </div>
 
               <div class="calib-metrics-grid">
-                <div class="calib-metric-chip">Offset X: <b>+0.02 m/s²</b></div>
-                <div class="calib-metric-chip">Offset Y: <b>-0.01 m/s²</b></div>
-                <div class="calib-metric-chip">Offset Z: <b>+9.81 m/s² (1G)</b></div>
-                <div class="calib-metric-chip" style="color:#39e75f;">Status: <b>NOMINAL</b></div>
+                <div class="calib-metric-chip">Offset X: <b id="accel-off-x">UNVERIFIED</b></div>
+                <div class="calib-metric-chip">Offset Y: <b id="accel-off-y">UNVERIFIED</b></div>
+                <div class="calib-metric-chip">Offset Z: <b id="accel-off-z">UNVERIFIED</b></div>
+                <div class="calib-metric-chip">Physical HW: <b id="accel-phys-status">UNVERIFIED</b></div>
               </div>
             </div>
           </div>
@@ -780,9 +998,12 @@
             <div class="calib-card">
               <div class="calib-header">
                 <h3>🧭 Live 3D Magnetometer / Compass Calibration</h3>
-                <span id="compass-samples-count" class="calib-chip">0 samples</span>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <span id="compass-calib-state-badge" class="tag-pending">NOT_STARTED</span>
+                  <span id="compass-samples-count" class="calib-chip">0 samples</span>
+                </div>
               </div>
-              <p class="calib-desc">Rotate the vehicle around all axes (pitch, roll, yaw 360°) to sample the magnetic field sphere.</p>
+              <p class="calib-desc">Simulated point-cloud preview only. Compass calibration alone does NOT certify reliable indoor GPS-denied heading (ferrous interference).</p>
               
               <div class="compass-calib-workspace">
                 <canvas id="compass-sphere-canvas" width="280" height="200" class="compass-canvas"></canvas>
@@ -790,13 +1011,14 @@
                   <div class="calib-progress-track" style="margin-bottom:12px;">
                     <div id="compass-calib-prog" class="calib-progress-fill" style="width: 0%;"></div>
                   </div>
-                  <div style="display:flex; gap:10px;">
+                  <div style="display:flex; gap:10px; flex-wrap:wrap;">
                     <button id="btn-compass-start" class="mp-btn mp-btn-blue">Start Live Calibration</button>
-                    <button id="btn-compass-done" class="mp-btn mp-btn-green">Done &amp; Save Offsets</button>
+                    <button id="btn-compass-done" class="mp-btn mp-btn-green">Done &amp; Complete</button>
+                    <button id="btn-compass-cancel" class="mp-btn btn-danger">Cancel</button>
                   </div>
                   <div class="compass-results-box">
-                    <div>Calculated Offsets: <b>[X: 12.4, Y: -4.2, Z: 8.1]</b></div>
-                    <div>Fitness Score: <b style="color:#39e75f;">99.4% (GREEN - High Precision)</b></div>
+                    <div>Calculated Offsets: <b id="compass-offsets-val">UNVERIFIED (No hardware sample)</b></div>
+                    <div>Indoor Heading Note: <b id="compass-fitness-val" style="color:#facc15;">UNVERIFIED — Not indoor heading proof</b></div>
                   </div>
                 </div>
               </div>
@@ -807,10 +1029,14 @@
           <div id="panel-radio-calib" class="setup-subpanel hidden">
             <div class="calib-card">
               <div class="calib-header">
-                <h3>📻 8-Channel Radio Transmitter Live Calibration</h3>
-                <button id="btn-radio-start-calib" class="mp-btn mp-btn-green">Calibrate Radio</button>
+                <h3>📻 8-Channel Radio Controller Monitor</h3>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <span id="radio-calib-state-badge" class="tag-pending">NOT_STARTED</span>
+                  <button id="btn-radio-start-calib" class="mp-btn mp-btn-green">Calibrate Radio</button>
+                  <button id="btn-radio-cancel" class="mp-btn btn-danger">Cancel</button>
+                </div>
               </div>
-              <p class="calib-desc">Ensure your transmitter is turned on. Move all sticks and switches to their physical limits to record min/max PWM.</p>
+              <p class="calib-desc">Generic RC PWM preview (1000–2000 µs). Physical transmitter channel mappings are NOT saved and flight outputs remain locked.</p>
 
               <div class="radio-channels-deck">
                 <div class="rc-channel-row"><span>Ch 1: Roll</span><div class="rc-bar-track"><div id="rc-ch1-bar" class="rc-bar-fill" style="width:50%;"></div></div><b id="rc-ch1-val">1500 µs</b></div>
@@ -829,10 +1055,14 @@
           <div id="panel-esc-calib" class="setup-subpanel hidden">
             <div class="calib-card">
               <div class="calib-header">
-                <h3>⚡ Electronic Speed Controller (ESC) Calibration</h3>
-                <span id="esc-status-badge" class="calib-chip" style="color:#f39c12; border-color:#f39c12;">STANDBY</span>
+                <h3>⚡ Electronic Speed Controller (ESC) Protocol &amp; Calibration</h3>
+                <span id="esc-status-badge" class="calib-chip" style="color:#facc15; border-color:#facc15;">BLOCKED (DSHOT600)</span>
               </div>
-              <p class="calib-desc">Calibrates minimum (1000 µs) and maximum (2000 µs) throttle endpoints for the T-Motor F55A Pro III 4-in-1 ESC via the Holybro Pixhawk 6C flight controller.</p>
+              <div id="esc-protocol-audit-box" class="esc-protocol-audit-box">
+                <b>Protocol Audit:</b> Configured baseline is <b>T-Motor F55A Pro III 4-in-1 (DShot600)</b> + <b>T-Motor F90 2806.5 KV1300</b> motors via Holybro Pixhawk 6C.
+                Legacy PWM 1000–2000 µs endpoint calibration is <b>NOT APPLICABLE</b> to digital DShot600 and is disabled to avoid unverified ESC programming procedures.
+              </div>
+              <p class="calib-desc">Digital DShot600 transmits digital throttle values (0–2047) with no analog PWM endpoint training required.</p>
 
               <!-- CRITICAL SAFETY WARNING BOX -->
               <div class="esc-safety-box" style="background:#200707; border:2px solid #ef4444; border-radius:4px; padding:14px; margin-bottom:16px;">
@@ -915,6 +1145,9 @@
                 <h3>🛡️ Safety &amp; Failsafe Actions</h3>
                 <span class="calib-chip" style="color:#39e75f;">ALL SAFEGUARDS ARMED</span>
               </div>
+              <div id="calib-failsafe-live-box" class="calib-status-header" style="margin-bottom:10px;">
+                <span>Active Failsafe State: <b id="calib-failsafe-summary">NOMINAL</b></span>
+              </div>
               <div class="failsafe-grid">
                 <div class="failsafe-item">
                   <h4>🔋 Low Battery Failsafe (PM02 6S)</h4>
@@ -957,6 +1190,7 @@
             <li class="setup-nav-item" data-cat="pid">Basic PID Tuning</li>
             <li class="setup-nav-item" data-cat="failsafe">Failsafe Actions</li>
             <li class="setup-nav-item" data-cat="geofence">GeoFence Boundaries</li>
+            <li class="setup-nav-item" data-cat="simulation">Simulation Settings</li>
           </ul>
         </aside>
 
@@ -967,17 +1201,29 @@
               <input id="param-search-input" class="param-search-box" placeholder="🔍 Search parameter by name or description..." />
             </div>
             <div class="config-param-actions">
-              <button class="plan-btn-green" onclick="window._gcsControls.ws.send('get_parameters')">Refresh Params</button>
-              <button class="plan-btn-green" onclick="window._gcsControls.ws.send('set_parameters', {parameters:{}})">Write Params</button>
-              <button class="plan-tool-btn" onclick="alert('Saved parameter backup to disk.');">Save to File</button>
+              <button id="btn-config-refresh" class="plan-btn-green">Refresh Params</button>
+              <button id="btn-config-apply-local" class="plan-tool-btn" style="background:#0284c7; border-color:#0369a1;">Apply Draft Locally</button>
+              <button id="btn-config-cancel" class="plan-tool-btn">Cancel Draft</button>
+              <button id="btn-config-write" class="plan-btn-green">Write Params</button>
+              <button id="btn-config-save" class="plan-tool-btn">Save to File</button>
             </div>
           </div>
 
+          <div id="config-status-bar" class="config-status-bar">
+            <div class="config-status-chips">
+              <span id="config-profile-badge" class="tag-sim">SIMULATION</span>
+              <span id="config-telemetry-source-badge" class="tag-sim">INTERNAL SIMULATION</span>
+              <span id="config-draft-badge" class="plan-badge-clean">ACTIVE CONFIG MATCHED</span>
+              <span id="config-hw-summary" class="config-hw-summary">Baseline: RPi 5 8GB + Hailo-8L (13 TOPS) | Pixhawk 6C | 6S 10000mAh LiPo | SiK 433MHz</span>
+            </div>
+            <div id="config-validation-msg" class="config-validation-msg">Authoritative defaults loaded from config/config.json. Physical FCU writes remain disabled when Pixhawk 6C is disconnected.</div>
+          </div>
+
           <!-- Parameter Table Wrapper -->
-          <div id="config-param-table-wrap" class="plan-table-wrapper" style="max-height: 520px;">
+          <div id="config-param-table-wrap" class="plan-table-wrapper" style="max-height: 490px;">
             <table class="plan-wp-table">
               <thead>
-                <tr><th>Parameter</th><th>Value</th><th>Unit</th><th>Category</th><th>Description</th></tr>
+                <tr><th>Parameter</th><th>Value</th><th>Unit</th><th>Category</th><th>Source / Status</th><th>Description</th></tr>
               </thead>
               <tbody id="config-param-tbody">
                 <!-- Dynamically populated by MissionPlannerFeatureManager -->
@@ -988,10 +1234,13 @@
           <!-- Basic PID Tuning Deck -->
           <div id="config-pid-tuning-card" class="calib-card hidden">
             <div class="calib-header">
-              <h3>🎛️ Basic Attitude Rate &amp; Altitude PID Tuning</h3>
-              <button class="plan-btn-green" onclick="alert('✅ Attitude & Alt PIDs written to FCU.')">Write PIDs to Autopilot</button>
+              <div>
+                <h3>🎛️ Basic Attitude Rate &amp; Altitude PID Tuning</h3>
+                <span id="config-pid-status-badge" class="tag-unverified">UNVERIFIED — HARDWARE DISCONNECTED (SIMULATION DEFAULTS ONLY)</span>
+              </div>
+              <button id="btn-config-write-pids" class="plan-btn-green">Write PIDs to Autopilot</button>
             </div>
-            <p class="calib-desc">Adjust controller gains for indoor hovering precision and corridor drift compensation.</p>
+            <p class="calib-desc">Controller gain placeholders for inspection only. Physical Pixhawk 6C PID parameters remain UNVERIFIED until connected.</p>
             
             <div class="pid-tuning-grid">
               <div class="pid-group">
@@ -1029,9 +1278,50 @@
           <p>Physics dynamic simulator with 2D SLAM raycasting, ArduPilot SITL kinematics, 433 MHz virtual SiK serial bridge, and synthetic RGB + MLX90640 (32×24) heatmap streams.</p>
           <div class="sim-btn-row">
             <button id="btn-sim-start" class="mp-btn mp-btn-green">Launch SITL Copter</button>
-            <button id="btn-sim-reset" class="mp-btn mp-btn-orange">Reset Arena (20m x 20m)</button>
+            <button id="btn-sim-reset" class="mp-btn mp-btn-orange">Reset Arena (15m x 15m)</button>
             <button id="btn-sim-inject-victim" class="mp-btn mp-btn-purple">Spawn Random Survivor</button>
           </div>
+        </div>
+
+        <div class="sim-card" id="sitl-source-card" style="margin-top:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <h3 style="margin:0;">📡 Simulation Telemetry Source &amp; External ArduPilot SITL Receiver (Read-Only)</h3>
+            <span id="sitl-source-badge" class="tag-sim">INTERNAL SIMULATION</span>
+          </div>
+          <p style="font-size:12px; color:#94a3b8; margin:6px 0 10px;">
+            Switch between synthetic physics simulation and passive read-only MAVLink reception from an external ArduPilot SITL instance (outbound flight commands disabled; physical Pixhawk/sensors remain UNVERIFIED).
+          </p>
+          <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:10px;">
+            <label style="font-size:12px;">Source:
+              <select id="select-telemetry-source" class="history-filter-select">
+                <option value="INTERNAL_SIMULATION" selected>INTERNAL SIMULATION (Synthetic)</option>
+                <option value="EXTERNAL_SITL">EXTERNAL SITL (Read-Only MAVLink)</option>
+                <option value="MOCK_ROS_INTERFACE">MOCK ROS 2 INTERFACE (Local Fixture)</option>
+              </select>
+            </label>
+            <label style="font-size:12px;">UDP Endpoint:
+              <input id="input-sitl-endpoint" type="text" value="udpin:127.0.0.1:14550" style="width:190px; background:#0f172a; color:#e2e8f0; border:1px solid #334155; padding:4px 8px; border-radius:4px;" />
+            </label>
+            <label style="font-size:12px; display:inline-flex; align-items:center; gap:5px;" title="Verified exclusively via backend landmark correspondence check against geometry_manifest.json">
+              <input id="chk-sitl-transform-verified" type="checkbox" disabled />
+              NED→GCS Transform Verified (Landmark Check)
+            </label>
+            <button id="btn-telemetry-source-apply" class="plan-tool-btn">Apply Source</button>
+            <button id="btn-sitl-connect" class="mp-btn mp-btn-green">Connect SITL RX</button>
+            <button id="btn-sitl-disconnect" class="mp-btn mp-btn-orange">Disconnect SITL RX</button>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:8px; font-family:Consolas,monospace; font-size:11.5px; background:#0f172a; padding:8px 10px; border-radius:4px; border:1px solid #334155;">
+            <div>Status: <b id="sitl-conn-status">DISCONNECTED</b></div>
+            <div>Last HB: <b id="sitl-last-hb">NEVER</b></div>
+            <div>Last Pkt: <b id="sitl-last-pkt">NEVER</b></div>
+            <div>Sys/Comp: <b id="sitl-ids">-- / --</b></div>
+            <div>Estimator: <b id="sitl-ekf-status">UNVERIFIED</b></div>
+            <div>Outbound TX: <b id="sitl-tx-count">0 (READ-ONLY)</b></div>
+          </div>
+          <div id="sitl-frame-note" style="margin-top:6px; font-size:11px; color:#facc15;">
+            GPS-denied localisation remains UNVERIFIED under SITL; virtual SiK stats are separate from MAVLink UDP telemetry.
+          </div>
+          <div id="sitl-statustext-log" style="margin-top:6px; font-family:Consolas,monospace; font-size:11px; color:#cbd5e1; max-height:70px; overflow-y:auto;"></div>
         </div>
       </div>
     </div>
@@ -1099,7 +1389,7 @@
         <div class="modal-header">⚡ AUTO SURVEY &amp; SEARCH GRID GENERATOR</div>
         <div class="modal-body">
           <p style="font-size:12px; color:#9ca3af; margin-bottom:12px;">
-            Generates an optimal serpentine / lawnmower exploration trajectory to survey the entire arena for survivors.
+            Generates a draft serpentine exploration pattern in indoor metric coordinates (frame="map", meters). Verify against live occupancy map before physical execution.
           </p>
           <div class="survey-form-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:11.5px;">
             <label>Arena Width (m): <br><input type="number" id="survey-width" value="20" min="4" max="200" step="1" class="plan-input-mini" style="width:75px; margin-top:3px;"></label>
@@ -1131,6 +1421,8 @@
   <script src="js/survivor_manager.js"></script>
   <script src="js/radio_view.js"></script>
   <script src="js/event_log.js"></script>
+  <script src="js/history_manager.js"></script>
+  <script src="js/replay_manager.js"></script>
   <script src="js/controls.js"></script>
   <script src="js/mission_planner_features.js"></script>
   <script src="js/app.js"></script>

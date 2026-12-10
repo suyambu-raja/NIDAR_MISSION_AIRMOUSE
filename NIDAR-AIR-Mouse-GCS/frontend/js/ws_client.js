@@ -6,7 +6,23 @@ class GCSWebSocketClient {
   constructor(url = null) {
     const loc = window.location;
     const protocol = loc.protocol === "https:" ? "wss:" : "ws:";
-    this.url = url || `${protocol}//${loc.host}/ws`;
+    const host = loc.host || "127.0.0.1:8080";
+    let defaultWsUrl = `${protocol}//${host}/ws`;
+    try {
+      const searchParams = new URLSearchParams(loc.search || "");
+      const token = searchParams.get("token") || window.sessionStorage?.getItem("nidar_gcs_token");
+      if (token) {
+        defaultWsUrl += `?token=${encodeURIComponent(token)}`;
+      }
+    } catch (e) {
+      // Ignore storage access restrictions
+    }
+    this.url = url || defaultWsUrl;
+    const portSelect = document.getElementById("mp-port-select");
+    if (portSelect && portSelect.options && portSelect.options.length > 0 && portSelect.options[0].value.startsWith("ws")) {
+      portSelect.options[0].value = this.url;
+      portSelect.options[0].textContent = `${host} (WS)`;
+    }
     this.ws = null;
     this.listeners = new Map();
     this.reconnectAttempts = 0;

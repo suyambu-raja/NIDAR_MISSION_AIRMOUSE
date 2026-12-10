@@ -119,6 +119,48 @@ class ResourceMonitor:
                 "storage_pct": 0.0,
             }
 
+    def _read_uptime_sec(self) -> Optional[float]:
+        if PSUTIL_AVAILABLE and psutil is not None:
+            try:
+                boot = psutil.boot_time()
+                return round(max(0.0, time.time() - float(boot)), 1)
+            except Exception:
+                pass
+        uptime_proc = Path("/proc/uptime")
+        if uptime_proc.exists():
+            try:
+                first = uptime_proc.read_text(encoding="utf-8", errors="ignore").strip().split()[0]
+                return round(max(0.0, float(first)), 1)
+            except Exception:
+                pass
+        return None
+
+    @staticmethod
+    def _detect_raspberry_pi() -> Dict[str, Any]:
+        sys_name = platform.system()
+        arch = platform.machine()
+        model_name = ""
+        is_rpi = False
+        if sys_name == "Linux":
+            for model_path in (
+                Path("/proc/device-tree/model"),
+                Path("/sys/firmware/devicetree/base/model"),
+            ):
+                if model_path.exists():
+                    try:
+                        model_name = model_path.read_text(encoding="utf-8", errors="ignore").rstrip("\x00").strip()
+                        if "raspberry pi" in model_name.lower():
+                            is_rpi = True
+                        break
+                    except Exception:
+                        pass
+        data_source = "RASPBERRY_PI_ONBOARD" if is_rpi else f"DEV_HOST_{(sys_name or 'UNKNOWN').upper()}"
+        return {
+            "is_raspberry_pi": is_rpi,
+            "board_model": model_name or f"{sys_name} {arch}",
+            "data_source": data_source,
+        }
+
     def evaluate_alerts(self, metrics: Dict[str, Any]) -> Dict[str, Any]:
         """Evaluates configured warning/critical thresholds on collected metrics."""
         alerts: List[Dict[str, str]] = []
@@ -156,18 +198,27 @@ class ResourceMonitor:
 
         ram = self._read_ram_metrics()
         storage = self._read_storage_metrics()
+        host_info = self._detect_raspberry_pi()
         metrics: Dict[str, Any] = {
             "type": "resource_status",
             "timestamp": round(now, 3),
             "enabled": self.config.enabled,
             "platform": platform.system(),
+            "os_name": platform.system(),
+            "os_release": platform.release(),
+            "os_platform": platform.platform(),
             "arch": platform.machine(),
+            "architecture": platform.machine(),
+            "uptime_sec": self._read_uptime_sec(),
+            **host_info,
             "cpu_pct": self._read_cpu_pct(),
             **ram,
             "temperature_c": self._read_temperature_c(),
             **storage,
         }
-        metrics.update(self.evaluate_alerts(metrics))
+        alert_eval = self.evaluate_alerts(metrics)
+        metrics.update(alert_eval)
+        metrics["warnings"] = [a["message"] for a in alert_eval.get("alerts", [])]
         self._last_poll_time = now
         self._last_snapshot = metrics
         return metrics

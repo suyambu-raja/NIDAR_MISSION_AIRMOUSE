@@ -132,6 +132,19 @@ class ROS2BridgeNode(Node if ROS2_AVAILABLE else object):
         # 11. /failsafe/planned_path (nav_msgs/Path)
         self.create_subscription(Path, "/failsafe/planned_path", self.on_failsafe_path, reliable_qos)
 
+        # 12. /survivor_grid_locations (custom nidar_msgs/SurvivorGridArray)
+        try:
+            from nidar_msgs.msg import SurvivorGridArray
+            self.create_subscription(SurvivorGridArray, "/survivor_grid_locations", self.on_survivor_grid_locations, reliable_qos)
+        except ImportError:
+            pass
+
+        # 13. /detection/status (std_msgs/String JSON)
+        self.create_subscription(String, "/detection/status", self.on_detection_status, reliable_qos)
+
+        # 14. /sensor_health (std_msgs/String JSON)
+        self.create_subscription(String, "/sensor_health", self.on_sensor_health, reliable_qos)
+
     # -------------------------------------------------------------------------
     # Converters & Callbacks
     # -------------------------------------------------------------------------
@@ -140,16 +153,23 @@ class ROS2BridgeNode(Node if ROS2_AVAILABLE else object):
         """Translates PoseStamped message to telemetry JSON payload."""
         pos = msg.pose.position
         ori = msg.pose.orientation
-        roll, pitch, yaw = quaternion_to_euler(ori.x, ori.y, ori.z, ori.w)
+        px, py, pz = float(pos.x), float(pos.y), float(pos.z)
+        qx, qy, qz, qw = float(ori.x), float(ori.y), float(ori.z), float(ori.w)
+        if not all(math.isfinite(v) for v in (px, py, pz, qx, qy, qz, qw)):
+            raise ValueError("Non-finite coordinate or quaternion in /drone_pose")
+        roll, pitch, yaw = quaternion_to_euler(qx, qy, qz, qw)
 
         deg_heading = (math.degrees(yaw) + 360.0) % 360.0
         deg_roll = math.degrees(roll)
         deg_pitch = math.degrees(pitch)
 
-        self.latest_x = round(pos.x, 2)
-        self.latest_y = round(pos.y, 2)
-        self.latest_z = round(pos.z, 2)
+        self.latest_x = round(px, 2)
+        self.latest_y = round(py, 2)
+        self.latest_z = round(pz, 2)
         self.latest_heading = round(deg_heading, 1)
+
+        header = getattr(msg, "header", None)
+        frame_id = str(getattr(header, "frame_id", "map") or "map") if header is not None else "map"
 
         grid_cell = "A1"
         if self.grid_mgr:
@@ -173,6 +193,7 @@ class ROS2BridgeNode(Node if ROS2_AVAILABLE else object):
             "armed": self.latest_armed,
             "flight_mode": self.latest_flight_mode,
             "grid_cell": grid_cell,
+            "coord_frame": frame_id,
         }
 
     def on_drone_pose(self, msg):
@@ -442,6 +463,77 @@ class ROS2BridgeNode(Node if ROS2_AVAILABLE else object):
             "path": pts
         }
         self._dispatch_high(payload)
+
+    def convert_survivor_grid_array(self, msg) -> List[Dict[str, Any]]:
+        """Translates nidar_msgs/SurvivorGridArray to normalized survivor observation dicts."""
+        out: List[Dict[str, Any]] = []
+        header = getattr(msg, "header", None)
+        frame_id = str(getattr(header, "frame_id", "map") or "map") if header is not None else "map"
+        for loc in getattr(msg, "locations", []):
+            sid_int = int(getattr(loc, "survivor_id", 1))
+            wx = float(getattr(loc, "world_x", 0.0))
+            wy = float(getattr(loc, "world_y", 0.0))
+            conf = float(getattr(loc, "confidence", 0.9))
+            if not all(math.isfinite(v) for v in (wx, wy, conf)):
+                continue
+            out.append({
+                "type": "survivor_update",
+                "id": f"S{max(1, sid_int):02d}",
+                "local_x": round(wx, 3),
+                "local_y": round(wy, 3),
+                "x": round(wx, 3),
+                "y": round(wy, 3),
+                "grid_cell": str(getattr(loc, "grid_box", "") or "A1").upper(),
+                "confidence": round(conf, 3),
+                "source": "FUSED",
+                "detection_source": "FUSED",
+                "status": "CONFIRMED",
+                "coord_frame": frame_id,
+                "timestamp": time.strftime("%H:%M:%S"),
+            })
+        return out
+
+    def on_survivor_grid_locations(self, msg):
+        for payload in self.convert_survivor_grid_array(msg):
+            self._dispatch_high(payload)
+
+    def convert_detection_status(self, msg) -> Dict[str, Any]:
+        data_str = getattr(msg, "data", "{}")
+        try:
+            st = json.loads(data_str)
+        except Exception:
+            st = {}
+        return {
+            "type": "ai_inference_health",
+            "timestamp": time.time(),
+            "accelerator_available": bool(st.get("hailo_hardware_available", False)),
+            "hardware_detected": bool(st.get("hailo_hardware_available", False)),
+            "runtime_available": bool(st.get("hailort_available", False)),
+            "model_loaded": bool(st.get("rgb_model_loaded", False)),
+            "thermal_model_loaded": bool(st.get("thermal_model_loaded", False)),
+            "active_backend": str(st.get("inference_backend", "UNAVAILABLE")),
+            "fps": st.get("rgb_fps", 0.0),
+            "latency_ms": st.get("rgb_infer_ms", 0.0),
+            "details": st,
+        }
+
+    def on_detection_status(self, msg):
+        self._dispatch_normal(self.convert_detection_status(msg))
+
+    def convert_sensor_health(self, msg) -> Dict[str, Any]:
+        data_str = getattr(msg, "data", "{}")
+        try:
+            st = json.loads(data_str)
+        except Exception:
+            st = {}
+        return {
+            "type": "ros_sensor_health",
+            "timestamp": time.time(),
+            **st,
+        }
+
+    def on_sensor_health(self, msg):
+        self._dispatch_normal(self.convert_sensor_health(msg))
 
     # -------------------------------------------------------------------------
     # Thread-Safe Queue Dispatch

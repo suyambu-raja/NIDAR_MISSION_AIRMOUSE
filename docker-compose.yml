@@ -61,13 +61,21 @@ services:
     network_mode: host
     environment:
       - NIDAR_PROFILE=${NIDAR_PROFILE:-SIMULATION}
+      - NIDAR_GCS_HOST=${NIDAR_GCS_HOST:-127.0.0.1}
+      - GCS_PORT=${GCS_PORT:-8080}
       - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
       - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
     working_dir: /workspace/NIDAR-AIR-Mouse-GCS
     volumes:
       - ./NIDAR-AIR-Mouse-GCS:/workspace/NIDAR-AIR-Mouse-GCS:rw
+      - ./NIDAR-AIR-Mouse-GCS/logs:/workspace/NIDAR-AIR-Mouse-GCS/logs:rw
+      - nidar_install:/workspace/install:ro
     command: >
-      python3 main.py --profile ${NIDAR_PROFILE:-SIMULATION} --host 0.0.0.0 --port ${GCS_PORT:-8080} --no-browser
+      bash -c "
+        source /opt/ros/humble/setup.bash;
+        if [ -f /workspace/install/setup.bash ]; then source /workspace/install/setup.bash; fi;
+        python3 main.py --profile \${NIDAR_PROFILE:-SIMULATION} --host \${NIDAR_GCS_HOST:-127.0.0.1} --port \${GCS_PORT:-8080} --no-browser
+      "
     restart: unless-stopped
     depends_on:
       - nidar_ros

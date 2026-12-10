@@ -1,0 +1,25 @@
+# NIDAR AirMouse — Locked Windows Ground-Station Runtime Requirements
+# Target: Windows 10/11 (win_amd64), Python 3.13.8 (verified in project .venv)
+# Generated strictly from verified runtime imports & pip dependency closure.
+# Excludes: pytest, PySide6, ROS 2, Raspberry Pi I2C, HailoRT, NVIDIA CUDA, opencv-python.
+
+# Direct Web GCS Runtime Packages
+aiohttp==3.14.5
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+psutil==7.2.2
+pymavlink==2.4.50
+pyserial==3.5
+PyYAML==6.0.4
+
+# Verified Transitive Runtime Closure (aiohttp + pymavlink)
+aiohappyeyeballs==2.7.1
+aiosignal==1.4.0
+attrs==26.1.0
+fastcrc==0.5.0
+frozenlist==1.8.0
+idna==3.21
+lxml==6.2.1
+multidict==7.2.1
+propcache==0.5.4
+yarl==1.25.1

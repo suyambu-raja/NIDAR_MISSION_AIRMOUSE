@@ -49,22 +49,76 @@ class SimulatedTelemetryProvider(QObject):
         self.speed_mps = speed_mps
         self.battery_drain_rate = battery_drain_rate_pct_per_min
 
-        # Indoor Waypoint Path (X, Y in meters)
+        # Indoor Waypoint Path following Rulebook v2.2 Annexure 5 Reference Maze (entry A1 -> rooms -> exit A1)
         self.waypoints: List[Tuple[float, float]] = [
-            (1.25, 1.25),    # 0: Entrance / Staging
-            (2.50, 2.50),    # 1: Corridor 1
-            (2.50, 7.50),    # 2: Hallway Junction
-            (3.75, 6.25),    # 3: Room 1 (Survivor S1)
-            (2.50, 7.50),    # 4: Return to Junction
-            (2.50, 12.50),   # 5: North Corridor
-            (7.50, 12.50),   # 6: Central Crossover
-            (7.50, 7.50),    # 7: Central Hall
-            (12.50, 7.50),   # 8: East Junction
-            (13.75, 11.25),  # 9: Room 2 (Survivor S2)
-            (12.50, 12.50),  # 10: East Corridor North
-            (17.50, 12.50),  # 11: Exit Corridor
-            (17.50, 17.50),  # 12: Approach Exit
-            (18.75, 18.75),  # 13: Exit Area
+            (0.50, -0.55),  # External 2ft x 2ft Launch Area
+            (0.50, 0.50),   # A1 Entry/Exit
+            (0.50, 1.50),   # A2
+            (1.50, 1.50),   # B2
+            (1.50, 3.50),   # B4
+            (2.50, 3.50),   # C4 (S01 Room)
+            (2.50, 1.50),   # C2
+            (2.50, 0.50),   # C1
+            (3.50, 0.50),   # D1
+            (3.50, 1.50),   # D2
+            (5.50, 1.50),   # F2
+            (7.50, 1.50),   # H2 (S02 Room)
+            (9.50, 1.50),   # J2
+            (11.50, 1.50),  # L2
+            (11.50, 3.50),  # L4
+            (13.50, 3.50),  # N4
+            (14.50, 3.50),  # O4
+            (14.50, 5.50),  # O6
+            (13.50, 5.50),  # N6
+            (13.50, 6.50),  # N7
+            (14.50, 6.50),  # O7
+            (14.50, 8.50),  # O9
+            (13.50, 8.50),  # N9
+            (13.50, 9.50),  # N10 (S06 Room)
+            (12.50, 9.50),  # M10
+            (12.50, 8.50),  # M9
+            (10.50, 8.50),  # K9
+            (8.50, 8.50),   # I9
+            (7.50, 8.50),   # H9 (S05 Room)
+            (7.50, 7.50),   # H8
+            (5.50, 7.50),   # F8
+            (5.50, 8.50),   # F9
+            (3.50, 8.50),   # D9
+            (3.50, 9.50),   # D10
+            (2.50, 9.50),   # C10 (S04 Room)
+            (3.50, 9.50),   # D10
+            (3.50, 8.50),   # D9
+            (5.50, 8.50),   # F9
+            (5.50, 7.50),   # F8
+            (7.50, 7.50),   # H8
+            (7.50, 8.50),   # H9
+            (10.50, 8.50),  # K9
+            (10.50, 7.50),  # K8
+            (13.50, 7.50),  # N8
+            (13.50, 8.50),  # N9
+            (14.50, 8.50),  # O9
+            (14.50, 6.50),  # O7
+            (13.50, 6.50),  # N7
+            (13.50, 5.50),  # N6
+            (14.50, 5.50),  # O6
+            (14.50, 3.50),  # O4
+            (12.50, 3.50),  # M4
+            (12.50, 2.50),  # M3
+            (11.50, 2.50),  # L3 (S03 Room)
+            (11.50, 1.50),  # L2
+            (7.50, 1.50),   # H2
+            (7.50, 2.50),   # H3
+            (5.50, 2.50),   # F3
+            (5.50, 3.50),   # F4
+            (4.50, 3.50),   # E4
+            (4.50, 2.50),   # E3
+            (3.50, 2.50),   # D3
+            (3.50, 3.50),   # D4
+            (1.50, 3.50),   # B4
+            (1.50, 1.50),   # B2
+            (0.50, 1.50),   # A2
+            (0.50, 0.50),   # A1 Exit
+            (0.50, -0.55),  # Return to Launch Area
         ]
 
         self._curr_wp_idx = 0
@@ -78,12 +132,13 @@ class SimulatedTelemetryProvider(QObject):
         self._ground_speed = 0.0
 
         self._battery_pct = 98.0
-        self._battery_v = 16.6
+        self._battery_v = 25.1
         self._battery_a = 0.5
         self._armed = False
+        self._explicit_disarm = False
         self._flight_mode = "DISARMED"
         self.target_altitude = 1.25
-        self.home_pose = (1.25, 1.25)
+        self.home_pose = (0.50, -0.55)
 
         self._mission_state = MissionState.IDLE
         self._is_running = False
@@ -95,18 +150,22 @@ class SimulatedTelemetryProvider(QObject):
 
     def arm(self):
         """Arms drone motors."""
+        self._explicit_disarm = False
         self._armed = True
         if self._flight_mode == "DISARMED":
             self._flight_mode = "ARMED"
 
     def disarm(self):
-        """Disarms drone motors."""
+        """Disarms drone motors explicitly; prevents automatic re-arming."""
+        self._explicit_disarm = True
         self._armed = False
         self._flight_mode = "DISARMED"
         self._ground_speed = 0.0
+        self.target_altitude = 0.0
 
     def takeoff(self, target_alt: float = 2.5):
         """Commands drone to arm and climb to target altitude."""
+        self._explicit_disarm = False
         self._armed = True
         self.target_altitude = target_alt
         self._flight_mode = "GUIDED"
@@ -118,8 +177,13 @@ class SimulatedTelemetryProvider(QObject):
         self.target_altitude = 0.0
 
     def set_mode(self, mode: str):
-        """Changes MAVLink / FCU flight mode."""
-        self._flight_mode = mode.upper()
+        """Changes MAVLink / FCU flight mode (never overrides an explicit disarm)."""
+        norm_mode = mode.upper()
+        if self._explicit_disarm and norm_mode in ("AUTO", "AUTO_EXPLORE"):
+            self._flight_mode = "DISARMED"
+            self._armed = False
+            return
+        self._flight_mode = norm_mode
         if self._flight_mode in ("AUTO", "AUTO_EXPLORE"):
             if not self._armed:
                 self._armed = True
@@ -141,6 +205,19 @@ class SimulatedTelemetryProvider(QObject):
     def set_mission_state(self, state: MissionState):
         """Updates internal flight dynamics based on current mission state."""
         self._mission_state = state
+
+        if state in {
+            MissionState.TAKEOFF,
+            MissionState.ENTERING,
+            MissionState.EXPLORING,
+            MissionState.SURVIVOR_DETECTED,
+            MissionState.EXITING,
+        } and self._explicit_disarm:
+            self._armed = False
+            self._flight_mode = "DISARMED"
+            self._ground_speed = 0.0
+            self.target_altitude = 0.0
+            return
 
         if state == MissionState.TAKEOFF:
             self._armed = True
@@ -176,8 +253,8 @@ class SimulatedTelemetryProvider(QObject):
     def reset(self):
         """Resets drone to initial staging coordinate."""
         self._curr_wp_idx = 0
-        self._x = self.waypoints[0][0] if self.waypoints else 1.25
-        self._y = self.waypoints[0][1] if self.waypoints else 1.25
+        self._x = self.waypoints[0][0] if self.waypoints else 0.50
+        self._y = self.waypoints[0][1] if self.waypoints else -0.55
         self._z = 0.0
         self._altitude = 0.0
         self._roll = 0.0
@@ -185,9 +262,10 @@ class SimulatedTelemetryProvider(QObject):
         self._yaw = 0.0
         self._ground_speed = 0.0
         self._battery_pct = 98.0
-        self._battery_v = 16.6
+        self._battery_v = 25.1
         self._battery_a = 0.5
         self._armed = False
+        self._explicit_disarm = False
         self._flight_mode = "DISARMED"
         self._mission_state = MissionState.IDLE
         self.target_altitude = 1.25
@@ -200,7 +278,7 @@ class SimulatedTelemetryProvider(QObject):
         if self._armed:
             drain_per_sec = (self.battery_drain_rate / 60.0)
             self._battery_pct = max(0.0, self._battery_pct - drain_per_sec * dt)
-            self._battery_v = 13.5 + (self._battery_pct / 100.0) * 3.3  # 13.5V to 16.8V
+            self._battery_v = 20.4 + (self._battery_pct / 100.0) * 4.8  # 6S LiPo: 20.4V to 25.2V
             self._battery_a = 14.5 + random.uniform(-0.5, 0.5)
         else:
             self._battery_a = 0.8 + random.uniform(-0.05, 0.05)

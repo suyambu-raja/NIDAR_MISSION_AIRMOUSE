@@ -1,0 +1,11 @@
+# Release Notes — `AIRMOUSE-GCS-SOFTWARE-RC1`
+
+> **Release Identifier Notice:** `AIRMOUSE-GCS-SOFTWARE-RC1` is a proposed **local software release-candidate identifier** for Team HANTRAMANAV GCS software audit and handoff. It is **not** a physical flight certification or official NIDAR competition qualification sign-off.
+
+## Highlights Across Verified Software Milestones (Tasks 16–35)
+- **Web GCS Architecture:** `aiohttp` + `asyncio` backend (`127.0.0.1:8080`), 6-page Vanilla HTML/CSS/JS frontend (`DATA`, `PLAN`, `CALIBRATE`, `CONFIG`, `SIMULATION`, `HELP`) with zero external CDN URLs.
+- **NIDAR Rulebook V2.2 Compliance Infrastructure:** `15m x 15m` max arena, `1m x 1m` (`A1–O15`, `<=225`) competition grid preserving `0.05m` SLAM resolution, `0.6096m` external `LAUNCH_ZONE`, `300s` setup / `1800s` flight / `900s` fast timers, SHA-256 frozen evidence snapshots, reference-maze competition isolation, and 600-mark training score estimator separated from jury scoring.
+- **Multi-Stream Telemetry & Headless ROS Contract (`nidar.ros2.v1`):** Supports all `13` ROS streams headless on Windows without `rclpy`, read-only UDP MAVLink listener (`HeadlessSITLTelemetryProvider`), coexisting `EXTERNAL_SITL + auxiliary_ros_mapping` without pose competition (`409 COMPETING_STREAM_OWNER`), vectorized `300x300 @ 0.05m` NumPy grid validation, and `cv2.imdecode` camera frame freshness verification (`NO_LIVE_FRAME` / `STALE`).
+- **Persistence, Replay & Endurance:** SQLite schema v5 (WAL mode, auto `PASSIVE` checkpoints every `250` writes, `TRUNCATE` on shutdown, interrupted-session recovery, hot backup/restore with foreign-key & integrity verification), read-only `MissionReplayService`, `PriorityMessageQueue` concurrent client dispatch, and `60.055s` Stage A endurance verified cleanly.
+- **Safety & Security Locks:** `allow_physical_commands=false`, `physical_flight_ready=false`, `gps_denied_verified=false`, Origin validation, optional token auth (`NIDAR_GCS_TOKEN`), pre-read HTTP body caps, rate limiting, `session_reset` anti-replay monotonic timestamp enforcement, and DOM XSS sanitization.
+- **Separated Deployment & Model Handoff:** Reproducible `requirements-windows-gcs.lock.txt` (`17` packages), RPi5 ARM64 prep, read-only `verify_model_artifacts.py`, SHA-256 manifests (`SHA256SUMS.txt` + `ARCHIVES_SHA256SUMS.txt`), and 5 separated `.zip` archives.

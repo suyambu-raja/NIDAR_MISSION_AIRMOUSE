@@ -1,0 +1,31 @@
+# NIDAR AirMouse — Raspberry Pi 5 (8GB ARM64) Onboard Dependency Manifest
+# Target ABI: linux_aarch64 | Python ABI UNRESOLVED between:
+#   Option A: Ubuntu 22.04 LTS Server/Desktop ARM64 (Python 3.10 / cp310, native ROS 2 Humble apt)
+#   Option B: Raspberry Pi OS Bookworm 64-bit ARM64 (Python 3.11 / cp311 + Docker ros:humble-ros-base-jammy)
+# Windows Python 3.13.8 (win_amd64) wheels are NEVER compatible with ARM64 Linux.
+#
+# System apt dependencies (NOT PyPI wheels):
+#   ros-humble-ros-base ros-humble-rmw-cyclonedds-cpp ros-humble-mavros ros-humble-mavros-extras
+#   ros-humble-cv-bridge python3-smbus i2c-tools hailo-all (HailoRT + /dev/hailo0 NPU driver)
+
+# Core Web GCS & Onboard Python Packages (ARM64 compatible wheels)
+aiohttp>=3.9.0,<4.0.0                 # Compiled C extensions (aiohttp/multidict/yarl/frozenlist)
+numpy>=1.24.0,<2.0.0; python_version < "3.13"   # Compiled C/NEON (pin <2.0 for ROS Humble cv_bridge ABI)
+numpy>=2.1.0,<3.0.0; python_version >= "3.13"
+opencv-python-headless>=4.8.0,<6.0.0  # Compiled C++ (never mix with opencv-python)
+psutil>=5.9.0,<8.0.0                  # Compiled C extension (requires python3-dev if building sdist)
+pymavlink>=2.4.37,<3.0.0              # Needs fastcrc + lxml compiled C/Rust extensions on aarch64
+pyserial>=3.5,<4.0                    # Pure Python
+PyYAML>=6.0.1,<7.0.0                  # Optional LibYAML C extension (yaml-dev)
+
+# Onboard ROS 2 Vision / Tracking / Filter Packages (src/backend/requirements.txt)
+scipy>=1.10.0,<2.0.0                  # Compiled Fortran/C
+filterpy>=1.4.5,<2.0.0                # Pure Python
+Pillow>=10.0.0,<12.0.0                # Compiled C (libjpeg/zlib)
+lap>=0.4.0,<1.0.0                     # Compiled Cython
+
+# MLX90640 32x24 I2C Thermal Sensor Stack (Linux I2C only; install cleanly only on physical Pi 5)
+smbus2>=0.4.3,<1.0.0; platform_system == "Linux"
+# Target-hardware only (verify I2C permissions /dev/i2c-1 before runtime):
+# adafruit-blinka>=8.0.0; platform_system == "Linux"
+# adafruit-circuitpython-mlx90640>=1.3.0; platform_system == "Linux"

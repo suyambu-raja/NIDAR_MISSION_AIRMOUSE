@@ -10,6 +10,9 @@ from typing import Any, Dict, List, Optional
 
 
 VALID_PROFILES = ("SIMULATION", "HARDWARE")
+VALID_TELEMETRY_SOURCES = ("INTERNAL_SIMULATION", "EXTERNAL_SITL", "MOCK_ROS_INTERFACE", "PHYSICAL_HARDWARE")
+VALID_SIM_TELEMETRY_SOURCES = ("INTERNAL_SIMULATION", "EXTERNAL_SITL", "MOCK_ROS_INTERFACE")
+VALID_COMPETITION_MODES = ("TRAINING_EVAL", "COMPETITION")
 VALID_AVAILABILITY_STATES = ("UNCONFIRMED", "CONNECTED", "DISABLED")
 UNCONFIRMED_SENSOR_KEYS = (
     "lidar",
@@ -36,18 +39,26 @@ class CommConfig:
     companion_pi_ip: str = "192.168.1.50"
     companion_pi_port: int = 5555
     auto_reconnect: bool = True
+    sitl_endpoint: str = "udpin:127.0.0.1:14550"
+    sitl_frame_transform_verified: bool = False
+    sitl_origin_offset_x_m: float = 0.0
+    sitl_origin_offset_y_m: float = 0.0
+    sitl_yaw_offset_deg: float = 0.0
 
 
 @dataclass
 class MapConfig:
-    grid_width_meters: float = 20.0
-    grid_height_meters: float = 20.0
-    cell_size_meters: float = 2.5
+    grid_width_meters: float = 15.0
+    grid_height_meters: float = 15.0
+    cell_size_meters: float = 1.0
     grid_origin_x: float = 0.0
     grid_origin_y: float = 0.0
+    grid_orientation_deg: float = 0.0
     resolution_meters_per_pixel: float = 0.05
-    grid_cols: int = 8
-    grid_rows: int = 8
+    grid_cols: int = 15
+    grid_rows: int = 15
+    max_draft_waypoints: int = 200
+    grid_naming_proposal: str = "PROPOSED_A1_O15"
 
 
 @dataclass
@@ -57,7 +68,7 @@ class SafetyConfig:
     telemetry_timeout_seconds: float = 2.0
     map_timeout_seconds: float = 3.0
     video_timeout_seconds: float = 2.0
-    max_mission_time_seconds: int = 600
+    max_mission_time_seconds: int = 1800
 
 
 @dataclass
@@ -79,6 +90,41 @@ class SimulationConfig:
     drone_speed_mps: float = 0.7
     battery_drain_rate_percent_per_min: float = 3.5
     noise_enabled: bool = True
+    arena_fixture: str = "airmouse_reference_v2_2"
+    telemetry_source: str = "INTERNAL_SIMULATION"  # "INTERNAL_SIMULATION" or "EXTERNAL_SITL"
+    auxiliary_ros_mapping: bool = False
+
+
+@dataclass
+class CompetitionConfig:
+    rulebook_version: str = "2.2"
+    problem_statement: str = "PS2_AIRMOUSE"
+    operation_mode: str = "TRAINING_EVAL"  # "TRAINING_EVAL" or "COMPETITION"
+    max_arena_width_m: float = 15.0
+    max_arena_height_m: float = 15.0
+    cell_size_meters: float = 1.0
+    standard_room_size_m: float = 2.0
+    min_corridor_width_m: float = 1.0
+    min_vertical_clearance_m: float = 2.4384  # 8 ft
+    launch_zone_size_m: float = 0.6096       # 2 ft x 2 ft
+    launch_zone_x_m: float = 0.5
+    launch_zone_y_m: float = -0.55
+    entry_exit_x_m: float = 0.5
+    entry_exit_y_m: float = 0.0
+    entry_exit_cell: str = "A1"
+    max_survivor_targets: int = 6
+    setup_duration_seconds: int = 300        # 5 min max setup
+    max_flight_duration_seconds: int = 1800  # 30 min max flight
+    fast_completion_seconds: int = 900       # 15 min bonus threshold
+    max_auw_kg: float = 10.0
+    measured_auw_kg: Optional[float] = None
+    propeller_guards_verified: bool = False
+    gnss_navigation_disabled: bool = True
+    external_networks_disabled: bool = True
+    allow_reference_maze_in_sim: bool = True
+    active_sim_arena_id: str = "airmouse_reference_v2_2"
+    total_marks: int = 600
+    penalty_cap_marks: int = 150
 
 
 @dataclass
@@ -122,6 +168,7 @@ class PowerHardwareConfig:
     power_module: str = "PM02"
     esc_model: str = "T-Motor F55A Pro III 4-in-1"
     esc_protocol: str = "DShot600"
+    motor_model: str = "T-Motor F90 2806.5 KV1300"
     battery_chemistry: str = "LiPo"
     battery_cells: int = 6
     battery_capacity_mah: int = 10000
@@ -293,8 +340,36 @@ class ResourceMonitorConfig:
 
 
 @dataclass
+class ServerConfig:
+    host: str = "127.0.0.1"
+    port: int = 8080
+    ws_path: str = "/ws"
+    trusted_origins: List[str] = field(
+        default_factory=lambda: [
+            "http://127.0.0.1:8080",
+            "http://localhost:8080",
+        ]
+    )
+    allow_empty_origin: bool = True
+    auth_token: str = ""
+    max_ws_message_bytes: int = 65536
+    ws_rate_limit_per_sec: int = 30
+    allow_physical_commands: bool = False
+
+
+@dataclass
+class StorageConfig:
+    db_path: str = "logs/nidar_missions.db"
+    export_dir: str = "logs/exports"
+    backup_dir: str = "logs/backups"
+    telemetry_log_interval_sec: float = 0.5
+    sqlite_wal_auto_checkpoint_writes: int = 250
+
+
+@dataclass
 class GCSConfig:
     general: GeneralConfig = field(default_factory=GeneralConfig)
+    server: ServerConfig = field(default_factory=ServerConfig)
     communication: CommConfig = field(default_factory=CommConfig)
     map: MapConfig = field(default_factory=MapConfig)
     safety: SafetyConfig = field(default_factory=SafetyConfig)
@@ -303,6 +378,8 @@ class GCSConfig:
     hardware: HardwareBaselineConfig = field(default_factory=HardwareBaselineConfig)
     profiles: ProfilesConfig = field(default_factory=ProfilesConfig)
     resource_monitor: ResourceMonitorConfig = field(default_factory=ResourceMonitorConfig)
+    storage: StorageConfig = field(default_factory=StorageConfig)
+    competition: CompetitionConfig = field(default_factory=CompetitionConfig)
 
     @property
     def active_profile_name(self) -> str:
@@ -403,6 +480,7 @@ class ConfigManager:
 
             cfg = GCSConfig(
                 general=general_cfg,
+                server=ServerConfig(**data.get("server", {})),
                 communication=CommConfig(**data.get("communication", {})),
                 map=MapConfig(**data.get("map", {})),
                 safety=SafetyConfig(**data.get("safety", {})),
@@ -411,6 +489,8 @@ class ConfigManager:
                 hardware=_build_hardware_config(data.get("hardware", {})),
                 profiles=_build_profiles_config(data.get("profiles", {})),
                 resource_monitor=ResourceMonitorConfig(**data.get("resource_monitor", {})),
+                storage=StorageConfig(**data.get("storage", {})),
+                competition=CompetitionConfig(**data.get("competition", {})),
             )
             return cfg
         except Exception as e:
@@ -451,6 +531,28 @@ class ConfigManager:
                     "video.source is set to simulation in config while mode=HARDWARE; "
                     "runtime will force simulation video off."
                 )
+            if str(getattr(c.simulation, "telemetry_source", "INTERNAL_SIMULATION")).upper().strip() == "EXTERNAL_SITL":
+                errors.append("simulation.telemetry_source cannot be 'EXTERNAL_SITL' when general.mode is 'HARDWARE'.")
+            if bool(getattr(c.simulation, "auxiliary_ros_mapping", False)):
+                errors.append("simulation.auxiliary_ros_mapping cannot be True when general.mode is 'HARDWARE'.")
+
+        sim_src = str(getattr(c.simulation, "telemetry_source", "INTERNAL_SIMULATION")).upper().strip()
+        if sim_src not in VALID_SIM_TELEMETRY_SOURCES:
+            errors.append(f"simulation.telemetry_source '{sim_src}' must be one of {VALID_SIM_TELEMETRY_SOURCES}.")
+        sitl_ep = str(getattr(c.communication, "sitl_endpoint", "udpin:127.0.0.1:14550")).strip()
+        if not sitl_ep or sitl_ep.upper().startswith("COM") or sitl_ep.startswith("/dev/tty") or sitl_ep.lower().startswith("serial"):
+            errors.append(f"communication.sitl_endpoint '{sitl_ep}' cannot target a physical serial port.")
+        import math as _math
+        for f_name, f_val in (
+            ("communication.sitl_origin_offset_x_m", getattr(c.communication, "sitl_origin_offset_x_m", 0.0)),
+            ("communication.sitl_origin_offset_y_m", getattr(c.communication, "sitl_origin_offset_y_m", 0.0)),
+            ("communication.sitl_yaw_offset_deg", getattr(c.communication, "sitl_yaw_offset_deg", 0.0)),
+        ):
+            if not _math.isfinite(float(f_val)):
+                errors.append(f"{f_name} must be finite.")
+
+        if int(getattr(c.storage, "sqlite_wal_auto_checkpoint_writes", 250)) <= 0:
+            errors.append("storage.sqlite_wal_auto_checkpoint_writes must be > 0.")
 
         # 3. Compute & AI HAT+ baseline checks
         if c.hardware.compute.ram_gb < 8:
@@ -512,6 +614,44 @@ class ConfigManager:
             errors.append("resource_monitor temperature thresholds must satisfy 0 < warning < critical <= 125.")
         if not (0 < rm.storage_warning_pct < rm.storage_critical_pct <= 100):
             errors.append("resource_monitor storage thresholds must satisfy 0 < warning < critical <= 100.")
+        if not (1 <= int(c.server.port) <= 65535):
+            errors.append(f"server.port must be in 1..65535 (got {c.server.port}).")
+        if not str(c.server.ws_path).startswith("/"):
+            errors.append(f"server.ws_path must start with '/' (got {c.server.ws_path}).")
+        if int(c.server.max_ws_message_bytes) < 1024:
+            errors.append("server.max_ws_message_bytes must be >= 1024.")
+        if int(c.server.ws_rate_limit_per_sec) < 1:
+            errors.append("server.ws_rate_limit_per_sec must be >= 1.")
+        if float(c.storage.telemetry_log_interval_sec) < 0:
+            errors.append("storage.telemetry_log_interval_sec must be >= 0.")
+        if not str(c.storage.db_path).strip():
+            errors.append("storage.db_path cannot be empty.")
+        if not (1 <= int(c.map.max_draft_waypoints) <= 200):
+            errors.append("map.max_draft_waypoints must be in 1..200.")
+        if float(c.safety.battery_critical_percent) >= float(c.safety.battery_warning_percent):
+            errors.append("safety.battery_critical_percent must be < safety.battery_warning_percent.")
+
+        comp = c.competition
+        if str(comp.operation_mode or "").upper().strip() not in VALID_COMPETITION_MODES:
+            errors.append(f"competition.operation_mode '{comp.operation_mode}' must be one of {VALID_COMPETITION_MODES}.")
+        if float(c.map.grid_width_meters) <= 0 or float(c.map.grid_height_meters) <= 0:
+            errors.append("map.grid_width_meters and map.grid_height_meters must be > 0.")
+        if float(c.map.cell_size_meters) <= 0:
+            errors.append("map.cell_size_meters must be > 0.")
+        elif float(c.map.cell_size_meters) > min(float(c.map.grid_width_meters), float(c.map.grid_height_meters)):
+            errors.append("map.cell_size_meters cannot exceed configured arena width or height.")
+        if float(c.map.grid_width_meters) > float(comp.max_arena_width_m) or float(c.map.grid_height_meters) > float(comp.max_arena_height_m):
+            warnings.append(
+                f"Configured arena ({c.map.grid_width_meters}m x {c.map.grid_height_meters}m) exceeds AirMouse v2.2 limit ({comp.max_arena_width_m}m x {comp.max_arena_height_m}m)."
+            )
+        if int(comp.max_survivor_targets) < 1 or int(comp.max_survivor_targets) > 6:
+            errors.append(f"competition.max_survivor_targets must be in 1..6 (got {comp.max_survivor_targets}).")
+        if int(comp.setup_duration_seconds) <= 0 or int(comp.max_flight_duration_seconds) <= 0:
+            errors.append("Competition setup and flight durations must be positive.")
+        if float(comp.max_auw_kg) <= 0 or float(comp.max_auw_kg) > 10.0:
+            errors.append(f"competition.max_auw_kg must not exceed Rulebook 10.0 kg limit (got {comp.max_auw_kg}).")
+        if comp.measured_auw_kg is not None and float(comp.measured_auw_kg) > float(comp.max_auw_kg):
+            errors.append(f"Measured drone AUW {comp.measured_auw_kg} kg exceeds max {comp.max_auw_kg} kg.")
 
         return ConfigValidationResult(valid=(len(errors) == 0), errors=errors, warnings=warnings)
 
@@ -531,6 +671,7 @@ class ConfigManager:
             self.config_path.parent.mkdir(parents=True, exist_ok=True)
             data = {
                 "general": asdict(self.config.general),
+                "server": asdict(self.config.server),
                 "communication": asdict(self.config.communication),
                 "map": asdict(self.config.map),
                 "safety": asdict(self.config.safety),
@@ -539,6 +680,8 @@ class ConfigManager:
                 "hardware": asdict(self.config.hardware),
                 "profiles": asdict(self.config.profiles),
                 "resource_monitor": asdict(self.config.resource_monitor),
+                "storage": asdict(self.config.storage),
+                "competition": asdict(self.config.competition),
             }
             with open(self.config_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)

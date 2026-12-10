@@ -1,0 +1,19 @@
+# Standalone Offline-Capable Web GCS Container (no ROS 2 overlay or NVIDIA extras required)
+FROM python:3.11-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    NIDAR_PROFILE=SIMULATION \
+    NIDAR_GCS_HOST=127.0.0.1 \
+    GCS_PORT=8080
+
+WORKDIR /workspace/NIDAR-AIR-Mouse-GCS
+
+COPY deployment/requirements/requirements-windows-gcs.txt /tmp/requirements-gcs.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-gcs.txt && rm -f /tmp/requirements-gcs.txt
+
+COPY NIDAR-AIR-Mouse-GCS /workspace/NIDAR-AIR-Mouse-GCS
+RUN mkdir -p /workspace/NIDAR-AIR-Mouse-GCS/logs/exports /workspace/NIDAR-AIR-Mouse-GCS/logs/backups
+
+EXPOSE 8080
+CMD ["sh", "-c", "python main.py --profile ${NIDAR_PROFILE} --host ${NIDAR_GCS_HOST} --port ${GCS_PORT} --no-browser"]

@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 import sys
 import threading
+from typing import Optional
 import webbrowser
 
 # Add project root to sys.path
@@ -31,10 +32,10 @@ from communication.ros2_integration_manager import ROS2IntegrationManager
 
 
 async def run_gcs(
-    host: str = "0.0.0.0",
-    port: int = 8080,
+    host: Optional[str] = None,
+    port: Optional[int] = None,
     auto_open_browser: bool = True,
-    profile: str | None = None,
+    profile: Optional[str] = None,
 ):
     """Runs the asynchronous GCS Backend and serves the HTML5 Frontend."""
     print("=" * 72)
@@ -46,21 +47,26 @@ async def run_gcs(
     cfg_mgr = ConfigManager(profile_override=profile_override)
     cfg_mgr.validate_or_raise()
     print(f"[GCS] Active Operating Profile: {cfg_mgr.config.active_profile_name}")
+    resolved_host = host or os.environ.get("NIDAR_GCS_HOST") or cfg_mgr.config.server.host
+    resolved_port = int(
+        port if port is not None else (os.environ.get("GCS_PORT") or cfg_mgr.config.server.port)
+    )
     server = None
-    current_port = port
+    current_port = resolved_port
     max_attempts = 5
 
     for attempt in range(max_attempts):
         try:
-            server = GCSServer(host=host, port=current_port, config_mgr=cfg_mgr)
+            server = GCSServer(host=resolved_host, port=current_port, config_mgr=cfg_mgr)
             await server.start_server()
+            current_port = server.port
             break
         except OSError as err:
             if getattr(err, "errno", None) in (10048, 98) or "10048" in str(err):
                 print(f"[GCS] Notice: Port {current_port} is busy. Trying port {current_port + 1}...")
                 current_port += 1
                 if attempt == max_attempts - 1:
-                    print(f"[GCS] Error: Could not find an open port between {port} and {current_port}.")
+                    print(f"[GCS] Error: Could not find an open port between {resolved_port} and {current_port}.")
                     return
             else:
                 raise
@@ -107,7 +113,7 @@ async def run_gcs(
                 else:
                     print(f"[GCS] Could not initialize webcam stream ({e}). Falling back to simulation.")
 
-    display_host = "127.0.0.1" if host == "0.0.0.0" else host
+    display_host = "127.0.0.1" if resolved_host == "0.0.0.0" else resolved_host
     url = f"http://{display_host}:{current_port}"
     print(f"\n[GCS] Web Dashboard ready: {url}")
     print(f"[GCS] Also accessible at: http://localhost:{current_port}")
@@ -141,8 +147,8 @@ def main():
     """Main sync wrapper."""
     parser = argparse.ArgumentParser(description="NIDAR AirMouse Ground Control Station")
     parser.add_argument("--profile", choices=["SIMULATION", "HARDWARE"], default=None)
-    parser.add_argument("--host", default="0.0.0.0")
-    parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--host", default=None)
+    parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--no-browser", action="store_true")
     args, _ = parser.parse_known_args()
     try:

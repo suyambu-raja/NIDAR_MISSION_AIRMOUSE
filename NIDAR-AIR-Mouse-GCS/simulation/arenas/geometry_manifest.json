@@ -1,0 +1,144 @@
+{
+  "manifest_version": "1.0.0",
+  "project": "NIDAR 2026-27 Problem Statement 2 - AirMouse (Team HANTRAMANAV)",
+  "rulebook_version": "2.2",
+  "usage_scope": "SIMULATION_AND_GEOMETRY_GOVERNANCE_ONLY",
+  "competition_isolation_warning": "Maze geometry and survivor locations are ground truth for simulation/verification ONLY and must never be preloaded into COMPETITION explored maps.",
+  "coordinate_conventions": {
+    "gcs_map_frame": {
+      "frame_id": "map",
+      "axes": "+X East/Right, +Y North/Up-canvas, +Z Up",
+      "units": "meters",
+      "origin_location": "Bottom-left corner of cell A1 (0.0, 0.0, 0.0)"
+    },
+    "gazebo_world_frame": {
+      "frame_id": "world",
+      "axes": "+X East, +Y North, +Z Up (ENU standard)",
+      "units": "meters",
+      "recommended_origin": "Align world (0,0,0) to bottom-left corner of cell A1 or explicitly define offset in geometry_manifest"
+    },
+    "ardupilot_local_ned_frame": {
+      "frame_id": "MAV_FRAME_LOCAL_NED",
+      "axes": "+X North, +Y East, +Z Down (NED)",
+      "units": "meters",
+      "conversion_to_gcs_enu": "enu_x = ned_y (East), enu_y = ned_x (North), enu_z = -ned_z (Up), plus verified origin/yaw offset"
+    },
+    "ros2_frames": {
+      "map_frame": "map",
+      "odom_frame": "odom",
+      "base_frame": "base_link",
+      "axes": "+X East/Forward, +Y North/Left, +Z Up (REP-103 ENU)"
+    }
+  },
+  "official_rulebook_constraints": {
+    "max_arena_width_m": 15.0,
+    "max_arena_height_m": 15.0,
+    "competition_cell_size_m": 1.0,
+    "max_grid_cols": 15,
+    "max_grid_rows": 15,
+    "max_grid_cells": 225,
+    "min_clear_corridor_width_m": 1.0,
+    "standard_room_width_m": 2.0,
+    "standard_room_height_m": 2.0,
+    "min_vertical_clearance_m": 2.4384,
+    "launch_zone_width_m": 0.6096,
+    "launch_zone_height_m": 0.6096,
+    "max_survivors": 6,
+    "covered_arena": true,
+    "corridor_width_measurement_rule": "Clear corridor width MUST be measured between finite-thickness collision wall faces, not centerline spacing."
+  },
+  "workspace_assets": {
+    "gcs_reference_arena": {
+      "path": "NIDAR-AIR-Mouse-GCS/simulation/arenas/airmouse_reference_v2_2.json",
+      "format": "json_centerline_schematic",
+      "sha256": "48cbe3caadf7244a300595edc3805b69d7b27d60d8a38648be18f1bf8f8c31bc",
+      "arena_dimensions": {
+        "width_meters": 15.0,
+        "height_meters": 15.0,
+        "cell_size_meters": 1.0,
+        "wall_segments_count": 99,
+        "rooms_count": 6,
+        "survivors_count": 6,
+        "assumed_centerline_thickness_m": 0.0
+      },
+      "is_official_survey": false,
+      "note": "Indicative schematic fixture traced from Annexure 5 Figure 2 (p. 48). Zero wall thickness; requires team sign-off when comparing against Blender V8 finite-thickness wall geometry."
+    },
+    "gcs_reference_overlay": {
+      "path": "NIDAR-AIR-Mouse-GCS/simulation/arenas/airmouse_reference_v2_2_overlay.png",
+      "sha256": "6e727272955fd71f48c7d50ca9c7061f7cf2546777a4586292139103ce901d19"
+    }
+  },
+  "external_required_assets": [
+    {
+      "asset_id": "blender_v8_script",
+      "expected_name": "AirMouse_V8_Plane_Wall_Conversion*.py",
+      "status": "MISSING_IN_WORKSPACE",
+      "authoritative_role": "Approved Blender V8 procedural maze wall conversion script",
+      "sync_policy": "Preserve latest approved V8 dimensions; never overwrite with schematic GCS JSON."
+    },
+    {
+      "asset_id": "blender_v8_geometry_json",
+      "expected_name": "AirMouse_V8_Plane_Final_Geometry*.json",
+      "status": "MISSING_IN_WORKSPACE",
+      "authoritative_role": "Exact exported V8 wall coordinates, thickness, height, and collision bounds",
+      "sync_policy": "Required before approving GCS vs Blender V8 synchronization."
+    },
+    {
+      "asset_id": "blender_v8_source_blend",
+      "expected_name": "*.blend (AirMouse V8 Maze & Drone)",
+      "status": "MISSING_IN_WORKSPACE",
+      "authoritative_role": "Source 3D scene geometry and approved corridor corrections"
+    },
+    {
+      "asset_id": "gazebo_maze_meshes",
+      "expected_name": "*.dae / *.stl / *.obj",
+      "status": "MISSING_IN_WORKSPACE",
+      "authoritative_role": "Metric visual and collision meshes for Gazebo maze"
+    },
+    {
+      "asset_id": "gazebo_world_sdf",
+      "expected_name": "*.world / *.sdf",
+      "status": "MISSING_IN_WORKSPACE",
+      "authoritative_role": "Gazebo physics world with arena floor, walls, ceiling/roof, lighting, and spawn pose"
+    },
+    {
+      "asset_id": "airmouse_drone_sdf",
+      "expected_name": "airmouse_drone.sdf / *.urdf",
+      "status": "MISSING_IN_WORKSPACE",
+      "authoritative_role": "Simulated drone SDF with mass, inertia, motor plugins, propeller guards, and ArduPilot plugin"
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "ARENA_ORIGIN",
+      "label": "Bottom-left A1 corner",
+      "gcs_map_enu_m": [0.0, 0.0, 0.0],
+      "grid_cell": "A1"
+    },
+    {
+      "id": "LAUNCH_CENTER",
+      "label": "External 2ft x 2ft Launch Square Center",
+      "gcs_map_enu_m": [0.5, -0.55, 0.0],
+      "grid_cell": "LAUNCH_ZONE"
+    },
+    {
+      "id": "ENTRY_EXIT_A1",
+      "label": "Common South Entry/Exit Opening (A1)",
+      "gcs_map_enu_m": [0.5, 0.0, 0.0],
+      "grid_cell": "A1"
+    },
+    {
+      "id": "ROOM_S1_CENTER",
+      "label": "Room S1 Center",
+      "gcs_map_enu_m": [3.0, 3.0, 0.0],
+      "grid_cell": "C3"
+    },
+    {
+      "id": "ARENA_NE_CORNER",
+      "label": "North-East O15 outer corner",
+      "gcs_map_enu_m": [15.0, 15.0, 2.4384],
+      "grid_cell": "O15"
+    }
+  ]
+}

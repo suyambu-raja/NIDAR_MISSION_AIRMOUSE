@@ -21,9 +21,16 @@ class GCSTelemetryView {
     this.batteryPct = 100.0;
     this.elapsedTime = "00:00:00";
     this.operatingProfile = "SIMULATION";
+    this.telemetrySource = "INTERNAL_SIMULATION";
 
     this._initCanvas();
     this.drawAttitude();
+  }
+
+  _fmtNum(val, decimals = 2) {
+    if (val === null || val === undefined || val === false) return null;
+    const n = Number(val);
+    return Number.isFinite(n) ? n.toFixed(decimals) : null;
   }
 
   _initCanvas() {
@@ -43,52 +50,107 @@ class GCSTelemetryView {
   }
 
   updateTelemetry(telem) {
-    this.altitude = Number(telem.altitude || 0.0);
-    this.velocity = Number(telem.velocity || 0.0);
-    this.heading = Number(telem.heading || 0.0);
-    this.roll = Number(telem.roll || 0.0);
-    this.pitch = Number(telem.pitch || 0.0);
-    this.climbRate = Number(telem.vertical_speed || telem.climb_rate || 0.0);
-    this.armed = Boolean(telem.armed);
-    this.flightMode = telem.flight_mode || (this.armed ? "GUIDED_NOGPS" : "DISARMED");
-    this.batteryV = Number(telem.battery_v || 16.6);
-    this.batteryPct = Number(telem.battery_pct || 100.0);
+    if (!telem || typeof telem !== "object") return;
+    const altVal = this._fmtNum(telem.altitude, 2);
+    const spdVal = this._fmtNum(telem.velocity, 2);
+    const hdgVal = this._fmtNum(telem.heading, 2);
+    const rollVal = this._fmtNum(telem.roll, 2);
+    const pitchVal = this._fmtNum(telem.pitch, 2);
+    const climbVal = this._fmtNum(telem.vertical_speed !== undefined ? telem.vertical_speed : telem.climb_rate, 2);
 
-    // Update Quick Tab 6 Digital Readouts (Exact Mission Planner Palette)
+    this.altitude = altVal !== null ? Number(altVal) : 0.0;
+    this.velocity = spdVal !== null ? Number(spdVal) : 0.0;
+    this.heading = hdgVal !== null ? Number(hdgVal) : 0.0;
+    this.roll = rollVal !== null ? Number(rollVal) : 0.0;
+    this.pitch = pitchVal !== null ? Number(pitchVal) : 0.0;
+    this.climbRate = climbVal !== null ? Number(climbVal) : 0.0;
+    this.armed = Boolean(telem.armed);
+    this.telemetrySource = String(telem.telemetry_source || "INTERNAL_SIMULATION").toUpperCase();
+    this.flightMode = telem.flight_mode || (this.armed ? "GUIDED_NOGPS" : "DISARMED");
+    const hasBattV = telem.battery_v !== undefined && telem.battery_v !== null && Number.isFinite(Number(telem.battery_v));
+    const hasBattPct = telem.battery_pct !== undefined && telem.battery_pct !== null && Number.isFinite(Number(telem.battery_pct));
+    this.batteryV = hasBattV ? Number(telem.battery_v) : null;
+    this.batteryPct = hasBattPct ? Number(telem.battery_pct) : null;
+
+    // Update Quick Tab 6 Digital Readouts (preserve unavailable fields as '--' instead of 0.00)
     const setElem = (id, val) => {
       const el = document.getElementById(id);
       if (el) el.textContent = val;
     };
 
-    setElem("val-altitude", this.altitude.toFixed(2));
-    setElem("val-speed", this.velocity.toFixed(2));
-    setElem("val-dist-wp", (telem.dist_to_wp !== undefined ? Number(telem.dist_to_wp) : 0.0).toFixed(2));
-    setElem("val-heading", this.heading.toFixed(2));
-    setElem("val-vert-speed", this.climbRate.toFixed(2));
-    setElem("val-dist-mav", (telem.dist_to_mav !== undefined ? Number(telem.dist_to_mav) : 0.0).toFixed(2));
+    setElem("val-altitude", altVal !== null ? altVal : "--");
+    setElem("val-speed", spdVal !== null ? spdVal : "--");
+    setElem("val-dist-wp", (telem.dist_to_wp !== undefined && telem.dist_to_wp !== null) ? Number(telem.dist_to_wp).toFixed(2) : "0.00");
+    setElem("val-heading", hdgVal !== null ? hdgVal : "--");
+    setElem("val-vert-speed", climbVal !== null ? climbVal : "--");
+    setElem("val-dist-mav", (telem.dist_to_mav !== undefined && telem.dist_to_mav !== null) ? Number(telem.dist_to_mav).toFixed(2) : "0.00");
 
     // Footer readouts
-    setElem("val-pose", `(${(telem.x || 0).toFixed(2)}, ${(telem.y || 0).toFixed(2)})`);
-    setElem("val-grid", telem.grid_cell || "A1");
-    setElem("battery-text", `${Math.round(this.batteryPct)}% (${this.batteryV.toFixed(1)}V)`);
+    const hasXY = telem.x !== null && telem.x !== undefined && telem.y !== null && telem.y !== undefined && Number.isFinite(Number(telem.x)) && Number.isFinite(Number(telem.y)) && telem.localization_verified !== false;
+    setElem("val-pose", hasXY ? `(${Number(telem.x).toFixed(2)}, ${Number(telem.y).toFixed(2)})` : "(UNVERIFIED)");
+    setElem("val-grid", hasXY ? (telem.grid_cell || "A1") : "UNVERIFIED");
+    setElem(
+      "battery-text",
+      this.batteryV !== null && this.batteryPct !== null
+        ? `${Math.round(this.batteryPct)}% (${this.batteryV.toFixed(1)}V)`
+        : (this.batteryV !== null ? `--% (${this.batteryV.toFixed(1)}V)` : "UNAVAILABLE")
+    );
+
+    const srcBadge = document.getElementById("telemetry-source-badge");
+    const mavMeta = document.getElementById("telemetry-mavlink-meta");
+    if (srcBadge) {
+      if (this.telemetrySource === "EXTERNAL_SITL") {
+        const mst = String(telem.mavlink_status || "DISCONNECTED").toUpperCase();
+        srcBadge.textContent = mst === "CONNECTED" ? "EXTERNAL SITL — SIMULATED" : (mst === "STALE" ? "STALE TELEMETRY" : mst);
+        srcBadge.className = mst === "CONNECTED" ? "tag-sim" : (mst === "STALE" ? "tag-stale" : "tag-disconnected");
+      } else if (this.telemetrySource === "MOCK_ROS_INTERFACE") {
+        srcBadge.textContent = "MOCK ROS DATA — SIMULATED";
+        srcBadge.className = "tag-sim";
+      } else if (this.telemetrySource === "PHYSICAL_HARDWARE") {
+        srcBadge.textContent = "PHYSICAL HARDWARE";
+        srcBadge.className = "tag-ok";
+      } else {
+        srcBadge.textContent = "INTERNAL SIMULATION";
+        srcBadge.className = "tag-sim";
+      }
+    }
+    if (mavMeta) {
+      if (this.telemetrySource === "EXTERNAL_SITL") {
+        const sid = telem.mav_sysid !== null && telem.mav_sysid !== undefined ? telem.mav_sysid : "--";
+        const cid = telem.mav_compid !== null && telem.mav_compid !== undefined ? telem.mav_compid : "--";
+        const est = String(telem.estimator_status || "UNVERIFIED");
+        const hbStr = (telem.heartbeat_age_s !== null && telem.heartbeat_age_s !== undefined) ? `${telem.heartbeat_age_s}s` : "NEVER";
+        mavMeta.textContent = `Sys/Comp: ${sid}/${cid} | EKF: ${est} | HB: ${hbStr} | SIM ARMED != PHYSICAL`;
+      } else if (this.telemetrySource === "MOCK_ROS_INTERFACE") {
+        mavMeta.textContent = `MOCK ROS 2 | Frame: ${telem.coord_frame || "map"} | Loc: ${telem.localization_verified === false ? "UNVERIFIED" : "VALID"} | Physical != Verified`;
+      } else {
+        mavMeta.textContent = `Source: ${this.telemetrySource} | Frame: ${telem.coord_frame || "map"} | SIM != PHYSICAL`;
+      }
+    }
 
     // Flight mode badges
     const modeBadge = document.getElementById("flight-mode-badge");
     if (modeBadge) {
-      modeBadge.textContent = this.armed ? (telem.flight_mode || "ARMED") : "DISARMED";
+      const fmText = this.armed ? `${telem.flight_mode || "ARMED"} (SIM)` : (telem.flight_mode || "DISARMED");
+      modeBadge.textContent = fmText;
       modeBadge.style.color = this.armed ? "#2ecc71" : "#e74c3c";
     }
 
     // Battery bar in Gauges Tab & PreFlight PM02 tag
     const battFill = document.getElementById("battery-bar-fill");
     const battReadout = document.getElementById("battery-dial-readout");
-    if (battFill) battFill.style.width = `${Math.min(100, Math.max(0, this.batteryPct))}%`;
-    if (battReadout) battReadout.textContent = `${this.batteryV.toFixed(1)}V`;
+    if (battFill) battFill.style.width = `${this.batteryPct !== null ? Math.min(100, Math.max(0, this.batteryPct)) : 0}%`;
+    if (battReadout) battReadout.textContent = this.batteryV !== null ? `${this.batteryV.toFixed(1)}V` : "--.-V";
     const battHealthEl = document.getElementById("health-battery");
     if (battHealthEl) {
-      const prefix = this.operatingProfile === "SIMULATION" ? "SIM " : "";
-      battHealthEl.textContent = `${prefix}${this.batteryV.toFixed(1)}V (${Math.round(this.batteryPct)}%)`;
-      battHealthEl.className = this.batteryV < 20.4 && this.batteryV > 5.0 ? "tag-crit" : (this.operatingProfile === "SIMULATION" ? "tag-sim" : "tag-ok");
+      if (this.batteryV !== null && this.batteryPct !== null) {
+        const prefix = this.operatingProfile === "SIMULATION" ? "SIM " : "";
+        battHealthEl.textContent = `${prefix}${this.batteryV.toFixed(1)}V (${Math.round(this.batteryPct)}%)`;
+        battHealthEl.className = this.batteryV < 20.4 && this.batteryV > 5.0 ? "tag-crit" : (this.operatingProfile === "SIMULATION" ? "tag-sim" : "tag-ok");
+      } else {
+        battHealthEl.textContent = "UNAVAILABLE";
+        battHealthEl.className = "tag-disconnected";
+      }
     }
 
     // Compass needle in Gauges Tab
@@ -108,7 +170,128 @@ class GCSTelemetryView {
   }
 
   updateFailsafe(fs) {
-    // Handled in app.js
+    if (!fs || typeof fs !== "object") return;
+    const badgeEl = document.getElementById("failsafe-overall-badge");
+    const listEl = document.getElementById("failsafe-alerts-list");
+    const calibSumEl = document.getElementById("calib-failsafe-summary");
+    const sev = String(fs.overall_severity || (fs.active ? (fs.severity || "WARNING") : "NOMINAL")).toUpperCase();
+
+    if (badgeEl) {
+      badgeEl.textContent = sev;
+      badgeEl.className = (sev === "CRITICAL" || sev === "ERROR")
+        ? "tag-disconnected"
+        : (sev === "WARNING" ? "tag-unverified" : "tag-ok");
+    }
+    if (calibSumEl) {
+      calibSumEl.textContent = `${sev} (${Number(fs.active_count || 0)} active)`;
+      calibSumEl.style.color = (sev === "CRITICAL" || sev === "ERROR") ? "#f87171" : (sev === "WARNING" ? "#facc15" : "#4ade80");
+    }
+    if (!listEl) return;
+    listEl.textContent = "";
+
+    const active = Array.isArray(fs.active_failsafes)
+      ? fs.active_failsafes
+      : (fs.failsafes && typeof fs.failsafes === "object"
+        ? Object.values(fs.failsafes).filter(item => item && item.active)
+        : (fs.message ? [fs] : []));
+
+    if (active.length === 0) {
+      const emptyDiv = document.createElement("div");
+      emptyDiv.className = "failsafe-row";
+      emptyDiv.textContent = `[${fs.operating_profile || this.operatingProfile || "SIMULATION"}] No active failsafe conditions.`;
+      listEl.appendChild(emptyDiv);
+      return;
+    }
+
+    active.forEach(item => {
+      const row = document.createElement("div");
+      row.className = "failsafe-row";
+
+      const left = document.createElement("span");
+      const itemSev = String(item.severity || "WARNING").toUpperCase();
+      const src = String(item.source || "SYSTEM");
+      const tsStr = String(item.time_str || (item.timestamp ? new Date(Number(item.timestamp) * 1000).toLocaleTimeString() : "--:--:--"));
+      left.textContent = `[${itemSev}] [${src}] ${String(item.message || item.failsafe_type || "Failsafe active")}`;
+      left.style.color = itemSev === "CRITICAL" ? "#fca5a5" : (itemSev === "ERROR" ? "#f87171" : "#fde68a");
+
+      const right = document.createElement("span");
+      right.textContent = tsStr;
+      right.style.color = "#94a3b8";
+
+      row.appendChild(left);
+      row.appendChild(right);
+      listEl.appendChild(row);
+    });
+  }
+
+  updatePreflightReadiness(pf) {
+    if (!pf || typeof pf !== "object") return;
+    const banner = document.getElementById("preflight-overall-status");
+    const physBadge = document.getElementById("preflight-physical-badge");
+    const simBadge = document.getElementById("preflight-sim-badge");
+    const calBadge = document.getElementById("preflight-calib-badge");
+    const planBadge = document.getElementById("preflight-plan-badge");
+    const lockBadge = document.getElementById("preflight-interlock-badge");
+    const checksList = document.getElementById("preflight-checks-list");
+
+    const physStatus = String(pf.physical_status || (pf.physical_ready ? "READY" : "NOT READY")).toUpperCase();
+    if (banner && pf.overall_banner) {
+      banner.textContent = String(pf.overall_banner);
+      banner.style.borderColor = pf.physical_ready ? "#2ecc71" : (pf.is_simulation ? "#f59e0b" : "#ef4444");
+      banner.style.color = pf.physical_ready ? "#39e75f" : (pf.is_simulation ? "#facc15" : "#fca5a5");
+    }
+    if (physBadge) {
+      physBadge.textContent = `PHYSICAL: ${physStatus}`;
+      physBadge.className = pf.physical_ready ? "tag-ok" : (physStatus === "UNVERIFIED" ? "tag-unverified" : "tag-disconnected");
+    }
+    if (simBadge) {
+      if (pf.is_simulation) {
+        simBadge.textContent = pf.simulation_ready ? "SIM: NOMINAL" : "SIM: INCOMPLETE";
+        simBadge.className = "tag-sim";
+      } else {
+        simBadge.textContent = "SIM: DISABLED (HW)";
+        simBadge.className = "tag-pending";
+      }
+    }
+    if (calBadge) {
+      const calSum = pf.calibration_summary || {};
+      const allPhysCal = calSum.physical_calibrated && Object.values(calSum.physical_calibrated).some(Boolean);
+      calBadge.textContent = `CALIB: ${allPhysCal ? "HW VERIFIED" : "UNVERIFIED"}`;
+      calBadge.className = allPhysCal ? "tag-ok" : "tag-unverified";
+    }
+    if (planBadge && Array.isArray(pf.checks)) {
+      const planChk = pf.checks.find(c => c.key === "mission_draft");
+      const pst = planChk ? String(planChk.status || "UNVERIFIED") : "UNVERIFIED";
+      planBadge.textContent = `PLAN: ${pst}`;
+      planBadge.className = pst === "PASS" ? "tag-ok" : (pst === "FAIL" ? "tag-disconnected" : "tag-unverified");
+    }
+    if (lockBadge) {
+      lockBadge.textContent = pf.physical_commands_enabled ? "CMDS: UNLOCKED" : "CMDS: PHYSICAL LOCKED";
+      lockBadge.className = pf.physical_commands_enabled ? "tag-unverified" : "tag-ok";
+    }
+
+    if (checksList && Array.isArray(pf.checks)) {
+      checksList.textContent = "";
+      pf.checks.forEach(c => {
+        const row = document.createElement("div");
+        row.className = "preflight-check-row";
+
+        const lbl = document.createElement("span");
+        const reqTag = c.mandatory ? "[REQ]" : "[OPT]";
+        lbl.textContent = `${reqTag} ${String(c.label || c.key)}: ${String(c.summary || "")}`;
+
+        const st = String(c.status || "UNVERIFIED").toUpperCase();
+        const tag = document.createElement("span");
+        tag.textContent = st;
+        tag.className = st === "PASS"
+          ? "tag-ok"
+          : (st === "FAIL" ? "tag-disconnected" : (st === "WARNING" || st === "UNVERIFIED" ? "tag-unverified" : "tag-pending"));
+
+        row.appendChild(lbl);
+        row.appendChild(tag);
+        checksList.appendChild(row);
+      });
+    }
   }
 
   _applyStatusTag(id, statusVal) {
@@ -120,9 +303,13 @@ class GCSTelemetryView {
       el.className = "tag-ok";
     } else if (s === "SIMULATED" || s === "RUNNING") {
       el.className = "tag-sim";
+    } else if (s === "STALE") {
+      el.className = "tag-stale";
+    } else if (s === "DEGRADED") {
+      el.className = "tag-degraded";
     } else if (s === "UNVERIFIED" || s === "UNCONFIRMED") {
       el.className = "tag-unverified";
-    } else if (s === "DISCONNECTED" || s === "NO_SIGNAL" || s === "DISABLED" || s === "CRITICAL") {
+    } else if (s === "DISCONNECTED" || s === "NO_SIGNAL" || s === "DISABLED" || s === "CRITICAL" || s === "ERROR") {
       el.className = "tag-disconnected";
     } else {
       el.className = "tag-pending";
@@ -178,6 +365,52 @@ class GCSTelemetryView {
     this._applyStatusTag("health-flow", opt.optical_flow || health.optical_flow_status);
     this._applyStatusTag("health-range", opt.downward_rangefinder || health.rangefinder_status);
 
+    // Detailed Hailo, MLX90640, and Freshness strips (strictly textContent)
+    const hailoDetail = document.getElementById("hw-hailo-detail");
+    if (hailoDetail && health.hailo_status && typeof health.hailo_status === "object") {
+      const hs = health.hailo_status;
+      const rt = hs.runtime_available ? "HailoRT YES" : "HailoRT MISSING";
+      const hef = hs.model_artifact_available ? "HEF READY" : "HEF MISSING";
+      const fpsStr = hs.fps !== null && hs.fps !== undefined ? `${hs.fps} FPS` : "N/A";
+      const latStr = hs.latency_ms !== null && hs.latency_ms !== undefined ? `${hs.latency_ms}ms` : "N/A";
+      const errSuffix = hs.error_status ? ` | ${hs.error_status}` : "";
+      hailoDetail.textContent = `Backend: ${hs.active_backend || "UNAVAILABLE"} | ${rt} | ${hef} | ${fpsStr} (${latStr})${errSuffix}`;
+    }
+
+    const mlxDetail = document.getElementById("hw-mlx-detail");
+    if (mlxDetail && health.thermal_status_detail && typeof health.thermal_status_detail === "object") {
+      const td = health.thermal_status_detail;
+      if (td.min_temp_c !== null && td.min_temp_c !== undefined && td.max_temp_c !== null && td.max_temp_c !== undefined) {
+        const amb = td.ambient_temp_c !== null && td.ambient_temp_c !== undefined ? `${td.ambient_temp_c}°C` : "N/A";
+        mlxDetail.textContent = `MLX90640 32×24 [${td.status}]: ${td.min_temp_c}..${td.max_temp_c}°C (Amb: ${amb}) | Heat Candidates: ${td.candidate_count || 0} (Unconfirmed) | ${td.freshness || "NO_DATA"}`;
+      } else {
+        mlxDetail.textContent = `MLX90640 32×24 [${td.status || "DISCONNECTED"}]: ${td.error_reason || "Temperature matrix UNAVAILABLE"}`;
+      }
+    }
+
+    const freshDetail = document.getElementById("hw-freshness-detail");
+    if (freshDetail) {
+      const tTelem = health.last_telemetry_time ? new Date(Number(health.last_telemetry_time) * 1000).toLocaleTimeString() : "NEVER";
+      const subs = health.subsystems || {};
+      const staleNames = Object.keys(subs).filter(k => subs[k] && subs[k].health_status === "STALE");
+      const staleNote = staleNames.length > 0 ? ` | STALE: ${staleNames.join(", ")}` : "";
+      freshDetail.textContent = `Profile: ${profile} | HW Avail: ${hwAvail ? "YES" : "NO"} | Last Telem: ${tTelem}${staleNote}`;
+    }
+
+    if (health.resource_summary && typeof health.resource_summary === "object" && Object.keys(health.resource_summary).length > 0) {
+      this.updateResourceStatus(health.resource_summary);
+    }
+
+    const rbEl = document.getElementById("health-rulebook-comp");
+    const rbDet = document.getElementById("hw-rulebook-detail");
+    if (rbEl && health.subsystems && health.subsystems.preflight_rulebook) {
+      rbEl.textContent = String(health.subsystems.preflight_rulebook.status || "UNVERIFIED");
+    }
+    if (rbDet && health.rulebook_compliance) {
+      const rc = health.rulebook_compliance;
+      rbDet.textContent = `AUW: ${rc.measured_auw_kg ?? "UNVERIFIED"} / ${rc.max_auw_kg || 10}kg | Guards: ${rc.propeller_guards_verified ? "VERIFIED" : "UNVERIFIED"} | GNSS: OFF`;
+    }
+
     // Never display simulated hardware readings when HARDWARE mode is disconnected
     if (profile === "HARDWARE" && !hwAvail) {
       const battText = document.getElementById("battery-text");
@@ -194,6 +427,72 @@ class GCSTelemetryView {
     }
   }
 
+  updateTelemetrySourceStatus(src) {
+    if (!src || typeof src !== "object") return;
+    const tsrc = String(src.telemetry_source || "INTERNAL_SIMULATION").toUpperCase();
+    this.telemetrySource = tsrc;
+    const badgeText = String(src.display_badge || tsrc);
+    const sitl = src.sitl || {};
+    const ros = src.ros || {};
+    const connSt = String(sitl.connection_state || "DISCONNECTED").toUpperCase();
+    const rosConnSt = String(ros.connection_state || "DISCONNECTED").toUpperCase();
+
+    const applyPill = (el) => {
+      if (!el) return;
+      el.textContent = badgeText;
+      if (badgeText.includes("STALE")) el.className = "tag-stale";
+      else if (badgeText.includes("DISCONNECTED") || badgeText.includes("ERROR")) el.className = "tag-disconnected";
+      else if (badgeText.includes("INTERNAL") || badgeText.includes("EXTERNAL SITL") || badgeText.includes("MOCK ROS")) el.className = "tag-sim";
+      else el.className = "tag-ok";
+    };
+    applyPill(document.getElementById("telemetry-source-badge"));
+    applyPill(document.getElementById("sitl-source-badge"));
+    applyPill(document.getElementById("config-telemetry-source-badge"));
+
+    const setTxt = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v;
+    };
+    if (tsrc === "MOCK_ROS_INTERFACE") {
+      setTxt("sitl-conn-status", `MOCK ROS (${rosConnSt})`);
+      setTxt("sitl-last-hb", ros.last_message_type ? String(ros.last_message_type) : "NONE");
+      setTxt("sitl-last-pkt", (ros.packet_age_s !== null && ros.packet_age_s !== undefined) ? `${ros.packet_age_s}s ago (RX:${ros.packets_received || 0} / REJ:${ros.packets_rejected || 0})` : `NEVER (RX:${ros.packets_received || 0})`);
+      setTxt("sitl-ids", `Schema: ${ros.schema_version || "nidar.ros2.v1"}`);
+      const regs = ros.latest_regions || {};
+      setTxt("sitl-ekf-status", `Regions R:${regs.rooms_count || 0} C:${regs.corridors_count || 0} J:${regs.junctions_count || 0}`);
+      setTxt("sitl-tx-count", `${Number(ros.outbound_tx_count || 0)} (MOCK READ-ONLY)`);
+    } else {
+      setTxt("sitl-conn-status", tsrc === "EXTERNAL_SITL" ? connSt : "STANDBY (INTERNAL SIM)");
+      setTxt("sitl-last-hb", (sitl.heartbeat_age_s !== null && sitl.heartbeat_age_s !== undefined) ? `${sitl.heartbeat_age_s}s ago` : "NEVER");
+      setTxt("sitl-last-pkt", (sitl.packet_age_s !== null && sitl.packet_age_s !== undefined) ? `${sitl.packet_age_s}s ago (RX:${sitl.packets_received || 0})` : `NEVER (RX:${sitl.packets_received || 0})`);
+      setTxt("sitl-ids", (sitl.mav_sysid !== null && sitl.mav_sysid !== undefined) ? `${sitl.mav_sysid} / ${sitl.mav_compid ?? "--"}` : "-- / --");
+      setTxt("sitl-ekf-status", `${sitl.estimator_status || "UNVERIFIED"} | Sys:${sitl.system_status || "UNAVAILABLE"}`);
+      setTxt("sitl-tx-count", `${Number(sitl.outbound_tx_count || 0)} (READ-ONLY)`);
+    }
+
+    const sel = document.getElementById("select-telemetry-source");
+    if (sel && (tsrc === "INTERNAL_SIMULATION" || tsrc === "EXTERNAL_SITL" || tsrc === "MOCK_ROS_INTERFACE")) {
+      sel.value = tsrc;
+    }
+    const epEl = document.getElementById("input-sitl-endpoint");
+    if (epEl && src.endpoint && document.activeElement !== epEl) {
+      epEl.value = String(src.endpoint);
+    }
+    const chkTx = document.getElementById("chk-sitl-transform-verified");
+    if (chkTx) {
+      chkTx.checked = Boolean(sitl.frame_transform && sitl.frame_transform.verified);
+    }
+    const logEl = document.getElementById("sitl-statustext-log");
+    if (logEl && Array.isArray(sitl.status_texts)) {
+      logEl.textContent = "";
+      sitl.status_texts.slice(-6).forEach(item => {
+        const line = document.createElement("div");
+        line.textContent = `[MAV:${item.severity ?? 6}] ${String(item.text || "")}`;
+        logEl.appendChild(line);
+      });
+    }
+  }
+
   updateResourceStatus(res) {
     if (!res) return;
     const cpu = res.cpu_pct !== undefined ? `${Number(res.cpu_pct).toFixed(0)}%` : "--%";
@@ -204,9 +503,17 @@ class GCSTelemetryView {
 
     const rpiTag = document.getElementById("health-rpi5");
     if (rpiTag) {
-      const platform = res.is_raspberry_pi ? "RPi 5" : (res.platform || "HOST");
-      rpiTag.textContent = `${platform}: ${status}`;
-      rpiTag.className = status === "CRITICAL" ? "tag-crit" : (status === "WARNING" ? "tag-unverified" : "tag-ok");
+      const srcLabel = res.is_raspberry_pi ? "RPi 5" : (res.data_source || res.platform || "DEV HOST");
+      rpiTag.textContent = `${srcLabel}: ${status}`;
+      rpiTag.className = status === "CRITICAL" ? "tag-crit" : (status === "WARNING" ? "tag-unverified" : (res.is_raspberry_pi ? "tag-ok" : "tag-unverified"));
+    }
+    const hostMetaEl = document.getElementById("hw-host-meta");
+    if (hostMetaEl) {
+      const up = res.uptime_sec !== null && res.uptime_sec !== undefined ? `${Math.round(Number(res.uptime_sec))}s` : "N/A";
+      const arch = res.architecture || res.arch || "--";
+      const osPlat = res.os_platform || res.platform || "--";
+      const warnTxt = Array.isArray(res.warnings) && res.warnings.length > 0 ? ` | Warn: ${res.warnings[0]}` : "";
+      hostMetaEl.textContent = `Source: ${res.data_source || "UNKNOWN"} | ${osPlat} (${arch}) | Up: ${up}${warnTxt}`;
     }
     const cpuEl = document.getElementById("hw-cpu-pct");
     const ramEl = document.getElementById("hw-ram-pct");
@@ -441,8 +748,14 @@ class GCSTelemetryView {
 
     // Bottom Center (Flight Status Line 2: Battery & Sensors)
     ctx.fillStyle = "#ffea00";
-    const batStr = `Bat ${this.batteryV.toFixed(1)}V 0.0A ${Math.round(this.batteryPct)}%`;
-    ctx.fillText(`${batStr}  EKF Vibe  GPS: No GPS`, cx, H - 18);
+    const bvStr = (this.batteryV !== null && this.batteryV !== undefined && Number.isFinite(Number(this.batteryV)))
+      ? `${Number(this.batteryV).toFixed(1)}V`
+      : "--.-V";
+    const bpStr = (this.batteryPct !== null && this.batteryPct !== undefined && Number.isFinite(Number(this.batteryPct)))
+      ? `${Math.round(Number(this.batteryPct))}%`
+      : "--%";
+    const batStr = `Bat ${bvStr} ${bpStr}`;
+    ctx.fillText(`${batStr}  EKF  GPS: ${this.telemetrySource === "EXTERNAL_SITL" ? "SITL" : "No GPS"}`, cx, H - 18);
 
     // Bottom Right
     ctx.textAlign = "right";

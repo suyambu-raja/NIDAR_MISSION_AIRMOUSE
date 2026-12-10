@@ -13,18 +13,38 @@ class GCSEventLog {
   }
 
   appendEvent(evt) {
-    if (!this.terminal) return;
+    if (!this.terminal || !evt || typeof evt !== "object") return;
+
+    const allowedLevels = new Set(["INFO", "SUCCESS", "WARNING", "ERROR", "CRITICAL"]);
+    const rawLevel = String(evt.level || "INFO").toUpperCase().trim();
+    const safeLevel = allowedLevels.has(rawLevel) ? rawLevel : "INFO";
 
     const row = document.createElement("div");
     row.className = "log-entry";
 
-    const levelClass = `log-level-${evt.level || "INFO"}`;
-    row.innerHTML = `
-      <span class="log-time">[${evt.timestamp || "--:--:--"}]</span>
-      <span class="${levelClass}">[${evt.level || "INFO"}]</span>
-      <span class="log-category">[${evt.category || "SYSTEM"}]</span>
-      <span class="log-msg">${evt.message || ""}</span>
-    `;
+    const timeSpan = document.createElement("span");
+    timeSpan.className = "log-time";
+    timeSpan.textContent = `[${String(evt.timestamp || "--:--:--")}]`;
+
+    const levelSpan = document.createElement("span");
+    levelSpan.className = `log-level-${safeLevel}`;
+    levelSpan.textContent = `[${safeLevel}]`;
+
+    const catSpan = document.createElement("span");
+    catSpan.className = "log-category";
+    catSpan.textContent = `[${String(evt.category || "SYSTEM")}]`;
+
+    const msgSpan = document.createElement("span");
+    msgSpan.className = "log-msg";
+    msgSpan.textContent = String(evt.message || "");
+
+    row.appendChild(timeSpan);
+    row.appendChild(document.createTextNode(" "));
+    row.appendChild(levelSpan);
+    row.appendChild(document.createTextNode(" "));
+    row.appendChild(catSpan);
+    row.appendChild(document.createTextNode(" "));
+    row.appendChild(msgSpan);
 
     this.terminal.appendChild(row);
 
@@ -39,7 +59,7 @@ class GCSEventLog {
 
   clear() {
     if (this.terminal) {
-      this.terminal.innerHTML = "";
+      this.terminal.textContent = "";
     }
   }
 }

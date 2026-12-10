@@ -1,0 +1,44 @@
+{
+  "generated_at": "2026-12-10T14:46:30Z",
+  "target_npu": "Raspberry Pi AI HAT+ 13 TOPS (Hailo-8L, --hw-arch hailo8l)",
+  "discovered_model_files": [],
+  "required_model_slots": [
+    {
+      "model_name": "yolov8n (COCO person class_id=0)",
+      "model_format": "hef",
+      "expected_model_path": "models/hailo8l/yolov8n.hef (or /usr/share/hailo-models/yolov8n_h8l.hef on RPi OS)",
+      "model_version": "YOLOv8n opset=11 INT8 calibrated",
+      "target_detector_classes": {
+        "0": "person"
+      },
+      "input_dimensions": "640x640x3 (RGB uint8 letterbox)",
+      "input_tensor_format": "NHWC UINT8 (640x640x3)",
+      "preprocessing_requirements": "Letterbox resize preserving aspect ratio (114 gray pad) + BGR->RGB uint8",
+      "postprocessing_requirements": "Hailo NMS [y1_n, x1_n, y2_n, x2_n, score] or flat Nx6 un-letterboxed back to frame",
+      "target_inference_backend": "HailoInferenceBackend (src/backend/detection_node/detection_node/inference_backend.py)",
+      "required_runtime": "hailo-all / hailo_platform (HailoRT) + /dev/hailo0 on ARM64 Linux",
+      "conversion_status": "PENDING_OFFLINE_TOOLCHAIN_OR_RPI_PACKAGE",
+      "validation_status": "MISSING_UNVERIFIED",
+      "sha256": null,
+      "conversion_script": "scripts/convert_yolov8_to_hailo_hef.sh"
+    },
+    {
+      "model_name": "mlx90640_thermal_processor (non-ML calibrated matrix thresholding)",
+      "model_format": "algorithmic_python",
+      "expected_model_path": "src/backend/detection_node/detection_node/mlx90640_thermal.py",
+      "model_version": "32x24 adaptive thermal foreground candidate detector",
+      "target_detector_classes": {
+        "candidate": "thermal_hotspot (confirmed_human=False)"
+      },
+      "input_dimensions": "24x32 float32 Celsius matrix (I2C 0x33 @ 8Hz)",
+      "input_tensor_format": "float32 NumPy array (24, 32) degC",
+      "preprocessing_requirements": "Invalid-pixel repair + median3 spatial filter + adaptive EMA background subtraction",
+      "postprocessing_requirements": "8-connected component filtering + multi-frame persistence (candidate only)",
+      "target_inference_backend": "MLX90640Processor (confirmed_human=False; candidate only)",
+      "required_runtime": "smbus2 / adafruit-circuitpython-mlx90640 on /dev/i2c-1",
+      "conversion_status": "NOT_APPLICABLE_LEGACY_FLIR_YOLO11N_EXCLUDED",
+      "validation_status": "SOFTWARE_UNIT_TESTED_HARDWARE_UNVERIFIED",
+      "sha256": "432aef8cf2abe2adc79ddfc94c5175a6e514435f2210c6d2b80d6f9dbf218287"
+    }
+  ]
+}
